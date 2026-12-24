@@ -1,0 +1,19 @@
+{
+  "name": "resumecooker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Resume builder for IIT Madras students in the institute's standard format",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@fontsource/arimo": "^5.3.1",
+    "@fontsource/caladea": "^5.3.1",
+    "@fontsource/carlito": "^5.3.1",
+    "@fontsource/lato": "^5.3.1",
+    "@fontsource/tinos": "^5.3.1"
+  }
+}

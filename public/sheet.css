@@ -1,0 +1,48 @@
+/* The resume page. 1pt is drawn as 4px so hairlines can be thinner than a screen
+   pixel; the editor and the PDF export both scale the finished page down. */
+.sheet { --pt: 4px; --b: calc(var(--pt) * var(--line)) solid #000; position: relative; box-sizing: border-box; width: calc(var(--pt) * 595.28); height: calc(var(--pt) * 841.89);
+  padding: calc(var(--pt) * var(--margin)); background: #fff; color: #000; font-family: var(--font); font-size: calc(var(--pt) * var(--size)); line-height: var(--lh);
+  text-rendering: geometricPrecision; font-kerning: normal; color-scheme: light; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sheet * { box-sizing: border-box; }
+.sheet .ed { min-width: 0; min-height: calc(1em * var(--lh)); white-space: pre-wrap; overflow-wrap: break-word; outline: none; }
+.sheet b { font-weight: 700; } .sheet i { font-style: italic; } .sheet .nb { font-weight: 400; } .sheet .ni { font-style: normal; }
+.sheet sup, .sheet sub { font-size: .65em; line-height: 0; } .sheet sup { vertical-align: super; } .sheet sub { vertical-align: sub; }
+.sheet a { color: #0563C1; text-decoration: underline; }
+
+.sheet .hd { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--pt) * 8); padding: 0 calc(var(--pt) * 4) calc(var(--pt) * 4) calc(var(--pt) * 2); }
+.sheet .hdt { flex: 1; min-width: 0; }
+.sheet .hd img { width: calc(var(--pt) * 31); height: calc(var(--pt) * 31); flex: none; }
+.sheet .l1 { font-size: calc(var(--pt) * 13); font-weight: 700; color: var(--bar); }
+.sheet .l2 { font-size: calc(var(--pt) * 12); }
+
+.sheet .frame { border: var(--b); }
+.sheet .block + .block, .sheet .row + .row { border-top: var(--b); }
+.sheet .row { display: grid; }
+.sheet .cell { min-width: 0; padding: calc(var(--pt) * var(--pad)) calc(var(--pt) * 3); }
+.sheet .cell + .cell { border-left: var(--b); }
+.sheet .kids { padding: 0; }
+.sheet .tint { background: var(--tint); }
+.sheet .strong { font-weight: 700; }
+.sheet .bar { background: var(--bar); color: var(--barink); font-weight: 700; font-size: calc(var(--pt) * var(--barsize)); text-align: var(--baralign); padding: calc(var(--pt) * var(--pad) * .5) calc(var(--pt) * 4); }
+.sheet .bar a, .sheet .l1 a { color: inherit; } .sheet .l1 a { color: #0563C1; }
+.sheet .tc, .sheet .label { display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.sheet .tc.l { text-align: left; }
+.sheet .vert { padding: 0; align-items: center; }
+.sheet .vert .ed { writing-mode: vertical-rl; transform: rotate(180deg); min-height: calc(var(--pt) * 20); font-weight: 700; }
+
+.sheet .lines { padding-left: 0; padding-right: 0; display: flex; flex-direction: column; justify-content: center; }
+.sheet .ln { display: flex; padding: 0 calc(var(--pt) * 4); }
+.sheet .grow { flex: 1; }
+.sheet .right { flex: none; min-width: calc(var(--pt) * 24); padding-left: calc(var(--pt) * 6); text-align: right; }
+.sheet .ln.s { background: var(--tint); font-style: italic; padding-top: calc(var(--pt) * var(--pad) * .5); padding-bottom: calc(var(--pt) * var(--pad) * .5); }
+.sheet .ln.s:not(:last-child) { border-bottom: var(--b); }
+.sheet .ln.s:not(:first-child) { border-top: var(--b); }
+.sheet .ln.s:first-child { margin-top: calc(var(--pt) * var(--pad) * -1); }
+.sheet .ln.s:last-child { margin-bottom: calc(var(--pt) * var(--pad) * -1); }
+.sheet .ln.b::before { content: ''; flex: none; width: .36em; height: .36em; margin: calc((var(--lh) * 1em - .36em) / 2 + .03em) .45em 0 0; border-radius: 50%; background: #000; }
+.sheet .bl-small .ln.b::before { width: .2em; height: .2em; margin-top: calc((var(--lh) * 1em - .2em) / 2 + .03em); }
+.sheet .bl-ring .ln.b::before { background: none; border: .06em solid #000; }
+
+.sheet .fn { font-size: calc(var(--pt) * 6.5); line-height: 1.2; padding: calc(var(--pt) * 2) calc(var(--pt) * 2) 0; }
+.sheet .fn .f { margin-right: calc(var(--pt) * 4); }
+.sheet .fn .inl { display: inline; }
