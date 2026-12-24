@@ -337,7 +337,7 @@ export function openEditor(root, rec, lastDetails) {
     ask(`<h2>${first ? 'Your details' : 'Edit my details'}</h2><p class="hint">These fill in the top of your resume. IITM does not allow an email, phone number or address there.</p>
       <label>Full name, as on your institute ID card<input name="name" value="${e(d.name)}" required maxlength="80" autocomplete="name"></label>
       <div class="two"><label>Roll number<input name="roll" value="${e(d.roll)}" required maxlength="12" placeholder="AB24B001"></label>
-      <label>PR number <small>(optional)</small><input name="pr" value="${e(d.pr)}" maxlength="30" placeholder="PR/11/BE/27/008"></label></div>
+      <label>PR number <small>(optional)</small><input name="pr" value="${e(d.pr)}" maxlength="30" placeholder="PR/00/XX/00/000"></label></div>
       <label>Department<select name="dept" required><option value="">Choose your department</option>${DEPARTMENTS.map((x) => `<option ${x === d.dept ? 'selected' : ''}>${e(x)}</option>`).join('')}</select></label>
       <label>GitHub link <small>(optional)</small><input name="github" value="${e(d.github)}" placeholder="github.com/yourname"></label>
       <label>LinkedIn link <small>(optional)</small><input name="linkedin" value="${e(d.linkedin)}" placeholder="linkedin.com/in/yourname"></label>`, (f) => {
