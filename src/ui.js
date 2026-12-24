@@ -25,4 +25,4 @@ export function recentColours() { try { return JSON.parse(localStorage.getItem(K
 export function addRecent(c) { c = c.toUpperCase(); try { localStorage.setItem(KEY, JSON.stringify([c, ...recentColours().filter((x) => x !== c)].slice(0, 7))); } catch { /* only a convenience */ } }
 
 /** The website's own logo and name. The IITM logo belongs on resumes only. */
-export const BRAND = `<img src="${icon}" alt=""><b>ResumeCooker</b>`;
+export const BRAND = `<img src="${icon.replaceAll('"', '%22')}" alt=""><b>ResumeCooker</b>`;

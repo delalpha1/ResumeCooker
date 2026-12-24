@@ -38,7 +38,7 @@ test('printing gives one A4 page that matches the editor', { skip }, async () =>
 });
 test('ran with no errors and asked the network for nothing', { skip }, () => { assert.deepEqual(b.errors, []); assert.deepEqual(b.requests, []); });
 test('the IITM logo is only ever on a resume', { skip }, async () => {
-  const r = await b.run(`${wait} $('#back')?.click(); await wait(200); const all=[...document.images]; const out=all.filter(i=>!i.closest('.sheet')); return [all.length-out.length, out.filter(i=>!i.src.startsWith('data:image/svg')).length, $('link[rel=icon]').href.slice(0,18)]`);
+  const r = await b.run(`${wait} $('#back')?.click(); await wait(200); const all=[...document.images]; const out=all.filter(i=>!i.closest('.sheet')); await Promise.all(out.map(i=>i.decode())); if(out.length!==1||$('.top').firstChild.nextSibling.outerHTML!=='<b>ResumeCooker</b>') return 'top bar is broken'; return [all.length-out.length, out.filter(i=>!i.src.startsWith('data:image/svg')).length, $('link[rel=icon]').href.slice(0,18)]`);
   assert.deepEqual(r, [1, 0, 'data:image/svg+xml']);
 });
 test('+ Role adds a role to a group, and turns a single role into a group', { skip }, async () => {
