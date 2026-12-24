@@ -4,7 +4,9 @@
   "private": true,
   "description": "Resume builder for IIT Madras students in the institute's standard format",
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "build": "node build.js",
     "publish-site": "node build.js && node publish.js",
@@ -14,7 +16,17 @@
     "@fontsource/arimo": "^5.3.1",
     "@fontsource/caladea": "^5.3.1",
     "@fontsource/carlito": "^5.3.1",
+    "@fontsource/eb-garamond": "^5.3.1",
+    "@fontsource/gelasio": "^5.3.1",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
     "@fontsource/lato": "^5.3.1",
+    "@fontsource/montserrat": "^5.3.1",
+    "@fontsource/open-sans": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
+    "@fontsource/roboto": "^5.3.1",
+    "@fontsource/source-sans-3": "^5.3.2",
+    "@fontsource/source-serif-4": "^5.3.2",
     "@fontsource/tinos": "^5.3.1",
     "esbuild": "^0.28.2"
   }

@@ -1,5 +1,7 @@
 import { renderSheet, PAGE, escapeHtml as e } from './shared/render.js';
 import { openEditor } from './editor.js';
+import { openReview } from './review.js';
+import { mergeNotes, readShared } from './share.js';
 import * as store from './store.js';
 import { LOGO, toast, download, fileName } from './ui.js';
 
@@ -32,8 +34,10 @@ function showDash() {
   $('#file').onchange = async (ev) => {
     const f = ev.target.files[0]; if (!f) return;
     const text = await f.text();
-    act(() => { const n = store.fromFile(text).length; route(); toast(n === 1 ? 'Resume imported' : `${n} resumes imported`); });
     ev.target.value = '';
+    let got; try { got = await readShared(text); } catch { /* fromFile explains */ }
+    if (got) return showShared(got);
+    act(() => { const n = store.fromFile(text).length; route(); toast(n === 1 ? 'Resume imported' : `${n} resumes imported`); });
   };
   if (rs.length) $('#all').onclick = () => download('ResumeCooker_backup.json', store.toFile(rs));
   app.querySelectorAll('.card').forEach((c) => c.addEventListener('click', (ev) => {
@@ -45,8 +49,23 @@ function showDash() {
   }));
 }
 
-function route() {
+const stop = (h, p) => { app.innerHTML = `<main class="stop"><h1>${h}</h1><p>${e(p)}</p><a href="#">Go to your resumes</a></main>`; };
+function showShared(got) {
   closeView?.(); closeView = null;
+  if (got.kind === 'review') { closeView = openReview(app, got); return; }
+  try {
+    if (!store.addNotes(got.id, (old) => mergeNotes(old, got.notes))) return stop('That resume is not in this browser', `This feedback is for “${got.title}”. Copy the link, open that resume in the browser where you made it, press “Get feedback” and paste the link there.`);
+  } catch (x) { return toast(x.message, 7000); }
+  toast('Feedback added on the right', 5000); location.hash = `#/r/${got.id}`;
+}
+let turn = 0;
+async function route() {
+  closeView?.(); closeView = null; const mine = ++turn;
+  if (/^#\/[vc]\//.test(location.hash)) {
+    let got; try { got = await readShared(location.hash); if (!got) throw new Error('This link is not complete.'); } catch (x) { if (mine === turn) stop('This link did not open', x.message); return; }
+    if (mine !== turn) return;
+    if (got.kind === 'review' || store.works()) return showShared(got);
+  }
   if (!store.works()) {
     app.innerHTML = '<main class="stop"><h1>This browser is not letting the page save</h1><p>Turn off private browsing or allow site data for this page, then reload. You can also try another browser, such as Chrome or Edge.</p></main>';
     return;

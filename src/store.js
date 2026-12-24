@@ -42,3 +42,5 @@ export function fromFile(text) {
   let ready; try { ready = f.resumes.slice(0, 200).map((r) => [title(r.title), normalize(r.data)]); } catch { throw bad; }
   return ready.map(([t, d]) => create(t, d));
 }
+/** Adds a reviewer's notes to the resume they belong to. */
+export function addNotes(id, merge) { const r = get(id); if (!r) return null; return save(id, { ...r, data: { ...r.data, review: merge(r.data.review) } }); }

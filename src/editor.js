@@ -1,6 +1,8 @@
-import { renderSheet, clean, plain, cleanStyle, educationBlocks, headerFrom, safeUrl, escapeHtml as e, FONTS, THEMES, DEPARTMENTS, PAGE } from './shared/render.js';
+import { renderSheet, clean, plain, cleanStyle, educationBlocks, headerFrom, safeUrl, own, widths, escapeHtml as e, FONTS, THEMES, DEPARTMENTS, PAGE } from './shared/render.js';
 import * as store from './store.js';
-import { LOGO, toast, fileName } from './ui.js';
+import { LOGO, LOGO_BYTES, toast, download, fileName, recentColours, addRecent } from './ui.js';
+import { copyText, locate, mergeNotes, readShared, reviewRequest } from './share.js';
+import { toDocx } from './docx.js';
 
 const B = (h = '') => ({ t: 'b', h }), S = (h = '') => ({ t: 's', h });
 const TITLE = '<b>Organisation</b><br>Role<br><i>(Mon ’YY – Mon ’YY)</i>';
@@ -20,7 +22,7 @@ const PALETTE = [
   ['Highlight strip', '1fr 1fr 1fr', ['t', 't', 't'], () => grid(1, 3, { fill: true })],
   ['Course grid', '1fr 1fr 1fr', ['', '', '', '', '', ''], () => grid(2, 3)],
   ['Course grid with title', '1fr 1fr 1fr 1fr', ['t', '', '', '', 't', '', '', ''], () => grid(2, 3, { side: '<b>Courses</b>' }), 'span4'],
-  ['Skills row', '1fr 3fr 1fr 3fr', ['t', '', 't', ''], () => ({ ...grid(1, 4, { tint: [0, 2], left: [1, 3] }), cols: [17, 33, 17, 33], rows: [['Languages', '', 'Tools', '']] })],
+  ['Skills row', '1fr 3fr 1fr 3fr', ['t', '', 't', ''], (d) => ({ ...grid(1, 4, { tint: [0, 2], left: [1, 3] }), cols: [d.style.labelW, 50 - d.style.labelW, d.style.labelW, 50 - d.style.labelW].map((c) => Math.max(1, c)), rows: [['Languages', '', 'Tools', '']] })],
   ['Project title row', '1fr', ['t', ''], () => ({ type: 'entry', label: null, lines: [{ t: 's', h: '<b><span class="ni">Project name</span></b>', r: 'Mon ’YY' }, B(), B()] })],
   ['Education table', '2fr 3fr 1fr 1fr', ['t', 't', 't', 't', '', '', '', ''], (d) => educationBlocks(d.details?.dept)[1]],
   ['Blank table', '1fr 1fr', ['', '', '', ''], () => grid(2, 2)],
@@ -40,12 +42,13 @@ export function openEditor(root, rec, lastDetails) {
 
   root.innerHTML = `<div class="ed-app">
   <div class="top"><button id="back">← My resumes</button><input id="title" aria-label="Resume name" maxlength="80"><span class="hint" id="state">Saved in this browser</span><span class="sp"></span>
-    <div class="fit" id="fit"><span></span><i><u></u></i></div><button id="fitbtn" title="Tighten spacing, then text size, until it fits">Fit to one page</button><button class="main" id="pdf">Download PDF</button></div>
+    <div class="fit" id="fit"><span></span><i><u></u></i></div><button id="fitbtn" title="Tighten spacing, then text size, until it fits">Fit to one page</button><button id="share">Get feedback</button><button id="word">Word / Docs</button><button class="main" id="pdf">Download PDF</button></div>
   <div class="tools" role="toolbar" aria-label="Formatting">
     <button data-u="undo" title="Undo (Ctrl+Z)">↶</button><button data-u="redo" title="Redo (Ctrl+Y)">↷</button><span class="bar-sep"></span>
     <button data-x="bold" title="Bold (Ctrl+B)"><b>B</b></button><button data-x="italic" title="Italic (Ctrl+I)"><i>I</i></button><button data-x="underline" title="Underline (Ctrl+U)"><u>U</u></button>
     <button data-x="superscript" title="Superscript">x<sup>2</sup></button><button data-x="subscript" title="Subscript">x<sub>2</sub></button><button data-x="removeFormat" title="Clear formatting">Clear</button><span class="bar-sep"></span>
-    <select id="fs" aria-label="Size of selected text"><option value="">Text size</option>${[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 12, 13, 14, 16, 18].map((n) => `<option>${n}</option>`).join('')}</select>
+    <select id="fs" aria-label="Size of selected text" title="Size of the selected text"><option value="">Text size</option>${[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 12, 13, 14, 16, 18].map((n) => `<option>${n}</option>`).join('')}</select>
+    <span class="popwrap"><button id="color" aria-haspopup="true" aria-expanded="false" title="Colour of the selected text"><b>A</b></button><span class="pop" id="colors" hidden></span></span>
     <button id="link">Link</button><button id="note" title="Adds a numbered footnote at the bottom of the page">Footnote</button><span class="bar-sep"></span>
     <button id="details">Edit my details</button>
     <select id="zoom" aria-label="Zoom"><option value="fit">Fit width</option><option value="0.3">90%</option><option value="0.3333">100%</option><option value="0.4167">125%</option><option value="0.5">150%</option></select>
@@ -53,7 +56,7 @@ export function openEditor(root, rec, lastDetails) {
   <aside class="side l"><h3>Add a box</h3><div class="pal">${PALETTE.map(([n, c, cells], i) => `<button data-add="${i}">${n}<span class="pv" aria-hidden="true" style="grid-template-columns:${c}">${cells.map((k) => `<s class="${k}"></s>`).join('')}</span></button>`).join('')}</div></aside>
   <div class="desk"><div class="zoom"><div class="sheet"></div><div class="endline"><span>End of page</span></div><div class="drop"></div>
     <div class="float" role="toolbar" aria-label="Selected box"><button data-f="role" title="Add another role in this organisation">+ Role</button><button class="grip" draggable="true" title="Drag to move">⠿</button><button data-f="up" title="Move up">↑</button><button data-f="down" title="Move down">↓</button><button data-f="dup" title="Duplicate">⧉</button><button data-f="del" class="danger" title="Delete box">✕</button></div></div></div>
-  <aside class="side r"><section id="box"></section><section id="style"></section><section><h3>Before you submit</h3><ul class="checks" id="checks"></ul></section></aside>
+  <aside class="side r"><section id="review" hidden></section><section id="box"></section><section id="style"></section><section><h3>Before you submit</h3><ul class="checks" id="checks"></ul></section></aside>
   <dialog id="dlg"></dialog></div>`;
   const $ = (s) => root.querySelector(s);
   const sheet = $('.zoom .sheet'), wrap = $('.zoom'), desk = $('.desk'), float = $('.float'), dlg = $('#dlg');
@@ -122,7 +125,7 @@ export function openEditor(root, rec, lastDetails) {
     const { html, css } = renderSheet(data, { edit: true, logo: LOGO });
     sheet.style.cssText = css; sheet.innerHTML = html;
     if (c) putCaret(c.p, c.a, c.b);
-    place(); measure();
+    place(); measure(); comments(); showFormat();
   }
   function used() { // points used, from the same layout that prints
     const pad = data.style.margin * 4;
@@ -157,25 +160,35 @@ export function openEditor(root, rec, lastDetails) {
     const w = wrap.getBoundingClientRect(), r = el.getBoundingClientRect();
     const up = r.top - w.top - float.offsetHeight - 3;
     float.style.top = `${up > 0 ? up : r.bottom - w.top + 3}px`; float.style.right = '4px';
-    const b = data.blocks[sel];
-    if (b.type === 'table') [...el.querySelector('.tc').parentNode.children].slice(1).forEach((c, i) => {
-      const g = document.createElement('div'); g.className = 'colgrip'; g.title = 'Drag to resize columns';
-      g.style.cssText = `left:${c.getBoundingClientRect().left - w.left}px;top:${r.top - w.top}px;height:${r.height}px`;
-      g.onpointerdown = (ev) => dragCol(ev, g, i, c.parentNode.getBoundingClientRect().width);
-      wrap.append(g);
-    });
-  }
-  function dragCol(ev, g, i, width) {
-    ev.preventDefault(); snap(); g.classList.add('on'); g.setPointerCapture(ev.pointerId);
-    const b = data.blocks[sel], c0 = b.cols.slice(), sum = c0.reduce((a, x) => a + x, 0), x0 = ev.clientX, left0 = parseFloat(g.style.left);
-    g.onpointermove = (m) => {
-      const min = sum * 0.05, d = Math.max(min - c0[i], Math.min(c0[i + 1] - min, ((m.clientX - x0) / width) * sum));
-      b.cols[i] = +(c0[i] + d).toFixed(2); b.cols[i + 1] = +(c0[i + 1] - d).toFixed(2);
-      g.style.left = `${left0 + (d / sum) * width}px`;
-      const tpl = b.cols.map((c) => `minmax(0,${c}fr)`).join(' ');
-      sheet.querySelectorAll(`[data-b="${sel}"] .row`).forEach((r) => { if (r.firstElementChild.classList.contains('tc')) r.style.gridTemplateColumns = tpl; });
+    const b = data.blocks[sel], grip = (x, kind, i) => {
+      const g = document.createElement('div'); g.className = 'colgrip'; g.title = 'Drag to resize';
+      g.style.cssText = `left:${x - w.left}px;top:${r.top - w.top}px;height:${r.height}px`;
+      g.onpointerdown = (ev) => dragCol(ev, g, kind, i); wrap.append(g);
     };
-    g.onpointerup = g.onpointercancel = () => draw();
+    const labels = [...el.querySelectorAll('.label')], side = (l) => l && l.getBoundingClientRect().right;
+    if (b.type === 'group') { grip(side(labels[0]), 'gw'); const k = el.querySelector('.kids .label'); if (k) grip(side(k), 'w'); } else if (labels[0]) grip(side(labels[0]), 'w');
+    if (b.type === 'table') [...el.querySelector('.tc').parentNode.children].slice(1).forEach((c, i) => grip(c.getBoundingClientRect().left, 'col', i));
+  }
+  function dragCol(ev, g, kind, i) {
+    ev.preventDefault(); snap(); g.classList.add('on'); g.setPointerCapture(ev.pointerId);
+    const b = data.blocks[sel], x0 = ev.clientX, left0 = parseFloat(g.style.left), wl = wrap.getBoundingClientRect().left;
+    const wd = widths(data.style, b), px = (pt) => pt * 4 * scale, W = px(wd.W), w0 = (wd.lw / wd.W) * 100, gw0 = (wd.gw / wd.W) * 100;
+    const c0 = b.cols?.slice(), sum = c0?.reduce((a, x) => a + x, 0), tw = kind === 'col' && px(b.side == null ? wd.W : wd.W - wd.lw);
+    // Dividers of the other boxes, so this one can be lined up with them.
+    const edges = [...new Set([...sheet.querySelectorAll('.block:not(.sel) .cell + .cell')].map((c) => c.getBoundingClientRect().left - wl))];
+    g.onpointermove = (m) => {
+      let x = left0 + m.clientX - x0; const near = edges.reduce((n, q) => (Math.abs(q - x) < Math.abs((n ?? 1e9) - x) ? q : n), null);
+      const hit = near != null && Math.abs(near - x) < 6; if (hit) x = near;
+      let d = x - left0;
+      const held = (lo, v, hi) => { const u = Math.max(lo, Math.min(hi, v)); return +u.toFixed(3); };
+      if (kind === 'col') {
+        const min = sum * 0.05, k = Math.max(min - c0[i], Math.min(c0[i + 1] - min, (d / tw) * sum));
+        b.cols[i] = +(c0[i] + k).toFixed(3); b.cols[i + 1] = +(c0[i + 1] - k).toFixed(3); d = (k / sum) * tw;
+      } else if (kind === 'w') { b.w = held(b.type === 'group' ? gw0 + 4 : 6, w0 + (d / W) * 100, 70); d = ((b.w - w0) / 100) * W; if (Math.abs(b.w - data.style.labelW) < 0.1) delete b.w; } else { b.gw = held(2, gw0 + (d / W) * 100, Math.min(40, w0 - 4)); d = ((b.gw - gw0) / 100) * W; }
+      g.style.left = `${left0 + d}px`; g.classList.toggle('snap', hit && Math.abs(left0 + d - near) < 1);
+      sheet.innerHTML = renderSheet(data, { edit: true, logo: LOGO }).html; sheet.querySelector(`[data-b="${sel}"]`).classList.add('sel');
+    };
+    g.onpointerup = g.onpointercancel = () => { draw(null); panels(); };
   }
 
   /* ---- where the cursor is ---- */
@@ -202,7 +215,7 @@ export function openEditor(root, rec, lastDetails) {
     change(() => {
       if (one) {
         const [org, ...rest] = (b.label ?? '').split('<br>'), named = plain(org) && plain(rest.join(' ')) && (org.match(/<\w/g) ?? []).length === (org.match(/<\//g) ?? []).length;
-        data.blocks[sel] = { type: 'group', label: named ? org.replace(/<\/?b>/g, '') : 'Organisation', vert: true, kids: [{ ...b, label: named ? rest.join('<br>').replace(/^(?!<)[^<]+/, '<b>$&</b>') : b.label ?? ROLE }, newEntry(ROLE)] };
+        data.blocks[sel] = { ...own(b), type: 'group', label: named ? org.replace(/<\/?b>/g, '') : 'Organisation', vert: true, kids: [{ ...b, label: named ? rest.join('<br>').replace(/^(?!<)[^<]+/, '<b>$&</b>') : b.label ?? ROLE }, newEntry(ROLE)] };
       } else b.kids.splice(k + 1, 0, newEntry(ROLE));
     });
     putCaret(`blocks.${sel}.kids.${k + 1}.lines.0.h`, 0);
@@ -311,16 +324,56 @@ export function openEditor(root, rec, lastDetails) {
       if (b.dataset.x === 'removeFormat') { const el = wholeIfNone(); document.execCommand('removeFormat'); el.querySelectorAll('span').forEach((x) => x.replaceWith(...x.childNodes)); el.dispatchEvent(new InputEvent('input', { bubbles: true })); } else document.execCommand(b.dataset.x);
     }
   });
-  $('#fs').onchange = (ev) => {
-    const n = ev.target.value; ev.target.value = ''; if (!n) return;
-    const c = saveCaret(), el = wholeIfNone(); if (!el) return;
-    document.execCommand('styleWithCSS', false, false); document.execCommand('fontSize', false, '7');
-    el.querySelectorAll('font[size="7"]').forEach((f) => {
-      f.querySelectorAll('span[data-fs]').forEach((x) => x.replaceWith(...x.childNodes));
-      const s = document.createElement('span'); s.dataset.fs = n; s.style.fontSize = `calc(var(--pt)*${n})`; s.append(...f.childNodes); f.replaceWith(s);
+  // Marks the selected words with the browser's own command, then swaps its tag for ours.
+  let lastCaret = null;
+  function markText(cmd, value, tag, attr, css) {
+    const c = saveCaret() ?? (lastCaret?.p === focus ? lastCaret : null);
+    if (c && !selRange()) putCaret(c.p, c.a, c.b);
+    const el = wholeIfNone(); if (!el) return;
+    document.execCommand('styleWithCSS', false, false); document.execCommand(cmd, false, value);
+    el.querySelectorAll(tag).forEach((f) => {
+      f.querySelectorAll(`span[data-${attr}]`).forEach((x) => x.replaceWith(...x.childNodes));
+      const v = css(f); if (v == null) return f.replaceWith(...f.childNodes);
+      const s = document.createElement('span'); s.dataset[attr] = v; s.append(...f.childNodes); f.replaceWith(s);
     });
     snap(); commit(el); draw(c);
+  }
+  $('#fs').onchange = (ev) => { const n = ev.target.value; ev.target.value = ''; if (n) markText('fontSize', '7', 'font[size="7"]', 'fs', () => n); };
+  const toHex = (rgb) => `#${(rgb.match(/\d+/g) ?? [0, 0, 0]).slice(0, 3).map((n) => (+n).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+  const colorText = (v) => {
+    markText('foreColor', '#010203', 'font[color="#010203"]', 'c', (f) => v ?? (f.parentElement.closest('span[data-c]') ? toHex(getComputedStyle(f.closest('.ed')).color) : null));
+    if (v) addRecent(v);
   };
+
+  // Shows the size, colour and style of whatever is selected.
+  let nowColour = '#000000';
+  function showFormat() {
+    const el = active(), r = selRange(), nodes = [], fs = $('#fs');
+    if (el) { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (!r || r.collapsed ? !r || n === r.startContainer : r.intersectsNode(n) && !(n === r.endContainer && !r.endOffset) && !(n === r.startContainer && r.startOffset === n.length)) nodes.push(n.parentElement); }
+    if (el && !nodes.length) nodes.push(el);
+    const one = (f) => { const v = [...new Set(nodes.map(f))]; return v.length > 1 ? 'Mixed' : v[0]; };
+    const size = one((n) => +(parseFloat(getComputedStyle(n.closest(':not(sup, sub)')).fontSize) / 4).toFixed(1)), colour = one((n) => toHex(getComputedStyle(n).color));
+    fs.options[0].textContent = !el ? 'Text size' : size === 'Mixed' ? 'Mixed sizes' : `Size ${size} pt`; fs.value = '';
+    nowColour = el ? colour : null;
+    $('#color').style.setProperty('--c', !el ? '#000' : colour === 'Mixed' ? 'linear-gradient(90deg,#c00,#00c)' : colour);
+    $('#color').title = el ? `Text colour: ${colour === 'Mixed' ? 'mixed' : colour}` : 'Colour of the selected text';
+    for (const x of ['bold', 'italic', 'underline']) tools.querySelector(`[data-x=${x}]`).classList.toggle('on', !!r && document.queryCommandState(x));
+  }
+  const onSelect = () => { if (dead) return; const c = saveCaret(); if (c) lastCaret = c; if (c || !active()) showFormat(); };
+  document.addEventListener('selectionchange', onSelect);
+  const chip = (c, name, more = '') => `<button type="button" class="chip" ${more} data-c="${c}" style="background:${c}" title="${name ?? c}" aria-label="${name ?? c}"></button>`;
+  function showColours(open) {
+    const p = $('#colors'); p.hidden = !open; $('#color').setAttribute('aria-expanded', open); if (!open) return;
+    const hex = nowColour && nowColour !== 'Mixed' ? nowColour : null, rec = recentColours();
+    p.innerHTML = `<span class="now">${hex ? `<i style="background:${hex}"></i>Now: ${hex}` : nowColour ? 'Now: mixed colours' : 'Select some text first'}</span><button type="button" data-auto>Normal colour</button>
+      <small>Page colours</small><span class="sw">${[['#000000', 'Black'], [data.style.bar.toUpperCase(), 'Heading colour'], ['#0563C1', 'Link blue'], ['#595959', 'Grey'], ['#C00000', 'Red'], ['#1C7A45', 'Green']].map(([c, n]) => chip(c, `${n} ${c}`)).join('')}</span>
+      ${rec.length ? `<small>Recently used</small><span class="sw">${rec.map((c) => chip(c)).join('')}</span>` : ''}<label class="fld"><span>Another colour</span><input type="color" value="${hex ?? '#000000'}"></label>`;
+    p.querySelector('input').onchange = (ev) => { showColours(false); colorText(ev.target.value.toUpperCase()); };
+  }
+  $('#color').onclick = () => showColours($('#colors').hidden);
+  $('#colors').onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; showColours(false); colorText(b.dataset.c ?? null); };
+  const shut = (ev) => { if (!ev.target.closest('.popwrap')) showColours(false); };
+  addEventListener('pointerdown', shut);
   function ask(html, onOk) {
     dlg.innerHTML = `<form method="dialog">${html}<p class="err" role="alert"></p><div class="row2"><button type="button" data-no>Cancel</button><button class="main">Save</button></div></form>`;
     const f = dlg.firstChild; f.querySelector('[data-no]').onclick = () => dlg.close();
@@ -372,7 +425,13 @@ export function openEditor(root, rec, lastDetails) {
     const box = $('#box'); box.innerHTML = '<h3>Selected box</h3><div class="opts"></div>';
     const o = box.lastChild, b = data.blocks[sel], p = at();
     if (!b) { box.innerHTML = '<h3>Selected box</h3><p class="hint">Click a box on the page to see its options.</p>'; return; }
-    const add = (...x) => o.append(btn(...x));
+    const add = (...x) => o.append(btn(...x)), mine = own(b), titled = b.type === 'group' || b.label != null || b.side != null;
+    const slide = (k, name, lo, hi, v) => `<label class="fld"><span>${name}</span><output>${+v.toFixed(2)}</output><input type="range" data-k="${k}" min="${lo}" max="${hi}" step="0.05" value="${v}"></label>`;
+    const more = document.createElement('div'); more.className = 'own'; more.innerHTML = slide('lh', 'Line spacing in this box', 0.7, 2, mine.lh ?? data.style.lh) + (titled ? slide('tlh', b.type === 'group' ? 'Line spacing of the organisation name' : 'Line spacing of the left title', 0.5, 2, mine.tlh ?? mine.lh ?? data.style.lh) : '');
+    const opts = document.createElement('div'); opts.className = 'opts'; more.append(opts); box.append(more);
+    if (mine.lh || mine.tlh) opts.append(btn('Use page line spacing', () => { change(() => { delete b.lh; delete b.tlh; }); }));
+    if (mine.w || mine.gw) opts.append(btn('Use page column width', () => { change(() => { delete b.w; delete b.gw; }); }));
+    if (mine.w) opts.append(btn('Use this width in all boxes', () => { change(() => { data.style.labelW = cleanStyle({ labelW: Math.round(b.w * 10) / 10 }).labelW; data.blocks.forEach((x) => delete x.w); }); stylePanel(); }));
     const host = p.i === sel ? p.host : b, path = p.i === sel ? p.path : `blocks.${sel}`;
     if (b.type === 'table') {
       const r = p.i === sel && p.row != null ? p.row : b.rows.length - 1, c = p.i === sel && p.col != null ? p.col : b.cols.length - 1;
@@ -414,13 +473,20 @@ export function openEditor(root, rec, lastDetails) {
       }
     } else box.insertAdjacentHTML('beforeend', '<p class="hint">Type the section name. Colours are set below for the whole page.</p>');
   }
+  $('#box').addEventListener('input', (ev) => {
+    const i = ev.target, b = data.blocks[sel]; if (!i.dataset.k || !b) return;
+    snap(`box.${sel}.${i.dataset.k}`); b[i.dataset.k] = +i.value; i.previousElementSibling.textContent = i.value; draw(null);
+  });
+  $('#box').addEventListener('change', (ev) => { if (ev.target.dataset.k) panels(); });
   function stylePanel() {
     const s = data.style, el = $('#style');
     const range = (k, name, lo, hi, step, unit = ' pt') => `<label class="fld"><span>${name}</span><output>${s[k]}${unit}</output><input type="range" data-s="${k}" data-unit="${unit}" min="${lo}" max="${hi}" step="${step}" value="${s[k]}"></label>`;
-    el.innerHTML = `<h3>Whole page</h3><div class="sw">${THEMES.map((t, i) => `<button data-t="${i}" title="${t.name}" aria-label="${t.name} colours" style="background:linear-gradient(${t.bar} 55%, ${t.tint} 55%)"></button>`).join('')}</div>
-      <label class="fld"><span>Heading colour</span><input type="color" data-s="bar" value="${s.bar}"></label><label class="fld"><span>Shading colour</span><input type="color" data-s="tint" value="${s.tint}"></label>
-      <label class="fld"><span>Font</span><select data-s="font">${Object.entries(FONTS).map(([k, f]) => `<option value="${k}" ${k === s.font ? 'selected' : ''}>${f.name}</option>`).join('')}</select></label>
-      ${range('size', 'Text size', 7, 13, 0.5)}${range('barSize', 'Heading size', 7, 16, 0.5)}${range('lh', 'Line spacing', 1, 1.6, 0.05, '')}${range('pad', 'Space inside boxes', 0, 5, 0.25)}${range('labelW', 'Left column width', 10, 35, 1, '%')}${range('margin', 'Page margin', 6, 40, 1)}${range('line', 'Line thickness', 0.25, 1.5, 0.25)}
+    const same = (t) => t.bar.toUpperCase() === s.bar.toUpperCase() && t.tint.toUpperCase() === s.tint.toUpperCase(), rec = recentColours();
+    const pick = (k, name) => `<label class="fld"><span>${name}<small class="hex">${s[k].toUpperCase()}</small></span><input type="color" data-s="${k}" value="${s[k]}"></label>${rec.length ? `<div class="sw rec" role="group" aria-label="Recently used, ${name}"><small>Recent</small>${rec.map((c) => chip(c, null, `data-k="${k}"`)).join('')}</div>` : ''}`;
+    el.innerHTML = `<h3>Whole page</h3><p class="hint">Colours: <b>${THEMES.find(same)?.name ?? 'Your own'}</b></p><div class="sw">${THEMES.map((t, i) => `<button data-t="${i}" class="${same(t) ? 'on' : ''}" aria-pressed="${same(t)}" title="${t.name}" aria-label="${t.name} colours" style="background:linear-gradient(${t.bar} 55%, ${t.tint} 55%)"></button>`).join('')}</div>
+      ${pick('bar', 'Heading colour')}${pick('tint', 'Shading colour')}
+      <details class="fonts"><summary>Font: <b style="font-family:${e(FONTS[s.font].css)}">${FONTS[s.font].name}</b></summary><div>${Object.entries(FONTS).map(([k, f]) => `<button type="button" data-font="${k}" class="${k === s.font ? 'on' : ''}" aria-pressed="${k === s.font}" style="font-family:${e(f.css)}">${f.name}</button>`).join('')}</div></details>
+      ${range('size', 'Text size', 7, 13, 0.5)}${range('barSize', 'Heading size', 7, 16, 0.5)}${range('lh', 'Line spacing', 1, 1.6, 0.05, '')}${range('pad', 'Space inside boxes', 0, 5, 0.25)}${range('labelW', 'Left column width', 10, 50, 1, '%')}${range('margin', 'Page margin', 6, 40, 1)}${range('line', 'Line thickness', 0.25, 1.5, 0.25)}
       <label class="fld"><span>Bullet</span><select data-s="bullet"><option value="disc">Large dot</option><option value="small">Small dot</option><option value="ring">Open circle</option></select></label>
       <label class="fld"><span>Heading position</span><select data-s="barAlign"><option value="center">Centre</option><option value="left">Left</option></select></label>
       <label class="fld"><span>Show box lines</span><input type="checkbox" data-s="lines" ${s.lines ? 'checked' : ''}></label>
@@ -431,10 +497,58 @@ export function openEditor(root, rec, lastDetails) {
     const i = ev.target, k = i.dataset.s; if (!k) return;
     snap(`style.${k}`); data.style[k] = i.type === 'range' ? +i.value : i.type === 'checkbox' ? i.checked : i.value;
     if (i.type === 'range') i.previousElementSibling.textContent = i.value + i.dataset.unit;
+    if (i.type === 'color') i.parentNode.querySelector('.hex').textContent = i.value.toUpperCase();
     draw(null);
   });
   $('#style').addEventListener('change', (ev) => { if (ev.target.id === 'notes') change(() => { data.notes = ev.target.checked ? '' : null; }); });
-  $('#style').addEventListener('click', (ev) => { const t = THEMES[ev.target.dataset.t]; if (t) { change(() => { data.style.bar = t.bar; data.style.tint = t.tint; }); stylePanel(); } });
+  $('#style').addEventListener('change', (ev) => { if (ev.target.type === 'color') { addRecent(ev.target.value); stylePanel(); } });
+  $('#style').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button'), t = THEMES[b?.dataset.t]; if (!b) return;
+    change(() => { if (t) { data.style.bar = t.bar; data.style.tint = t.tint; } else if (b.dataset.font) data.style.font = b.dataset.font; else if (b.dataset.k) data.style[b.dataset.k] = b.dataset.c; });
+    stylePanel();
+  });
+
+  /* ---- feedback from a reviewer ---- */
+  function comments() {
+    const box = $('#review'), all = data.review ?? []; box.hidden = !all.length; if (!all.length) return;
+    const fields = [...sheet.querySelectorAll('.ed')].map((x) => x.dataset.p);
+    box.innerHTML = `<h3>Feedback (${all.length})</h3>${all.map((n, i) => {
+      const p = locate(n, fields, (q) => get(data, q) ?? ''); if (p) field(p).classList.add('noted');
+      return `<div class="cm" data-n="${i}" data-at="${p ?? ''}">${n.by ? `<b>${e(n.by)}</b>` : ''}<q>${e(plain(n.q) || 'Empty line')}</q>${n.s != null ? `<span><b>Change to:</b> ${e(plain(n.s)) || '(remove this text)'}</span>` : ''}${n.text ? `<span>${e(n.text)}</span>` : ''}${p ? '' : '<small>You have changed this text since.</small>'}
+        <div class="opts">${n.s != null && p ? '<button data-do="yes" class="main">Accept</button>' : ''}<button data-do="no">${n.s != null ? 'Dismiss' : 'Done'}</button>${p ? '<button data-do="go">Show</button>' : ''}</div></div>`;
+    }).join('')}`;
+  }
+  $('#review').addEventListener('click', (ev) => {
+    const c = ev.target.closest('.cm'), a = ev.target.closest('button')?.dataset.do; if (!a) return;
+    const n = data.review[c.dataset.n], p = c.dataset.at;
+    if (a === 'go') { putCaret(p, 'end'); return field(p).scrollIntoView({ block: 'center' }); }
+    change(() => { if (a === 'yes') set(data, p, clean(n.s)); data.review = data.review.filter((x) => x !== n); });
+  });
+  async function takeReply(text) {
+    const got = await readShared(text);
+    if (got?.kind !== 'reply') throw new Error('That is not a feedback reply. Ask your reviewer to press “Send feedback back”.');
+    if (got.id !== rec.id) throw new Error(`That feedback is for another resume, “${got.title}”.`);
+    if (!got.notes.length) throw new Error('That reply has no comments in it.');
+    dlg.close(); change(() => { data.review = mergeNotes(data.review, got.notes); }); $('.side.r').scrollTop = 0; toast('Feedback added on the right');
+  }
+  $('#share').onclick = async () => {
+    save(); const out = await reviewRequest(rec.id, title, data);
+    dlg.innerHTML = `<form><h2>Get feedback</h2><p>Send this link to someone. They can comment and suggest changes without an account, then send a reply back to you.</p><input name="link" readonly aria-label="Link for your reviewer" value="${e(out.link)}">
+      <p class="hint">Anyone with this link can read your resume. It shows the resume as it is now, not later edits. If the link does not open for them, send the file and ask them to use “Import file” on the website.</p><div class="row2"><button type="button" data-file>Download file</button><button type="button" class="main" data-copy>Copy link</button></div>
+      <h2>Got a reply?</h2><label>Paste the reply link<input name="reply" autocomplete="off"></label><p class="err" role="alert"></p><input type="file" name="rf" accept=".json,application/json" hidden><div class="row2"><button type="button" data-no>Close</button><button type="button" data-pick>Choose reply file</button><button>Add feedback</button></div></form>`;
+    const f = dlg.firstChild.elements, tryIt = (t) => takeReply(t).catch((x) => { dlg.querySelector('.err').textContent = x.message; });
+    dlg.querySelector('[data-no]').onclick = () => dlg.close(); dlg.querySelector('[data-copy]').onclick = () => copyText(f.link);
+    dlg.querySelector('[data-file]').onclick = () => download(`${fileName(`Review ${title}`)}.json`, out.file);
+    dlg.querySelector('[data-pick]').onclick = () => f.rf.click(); f.rf.onchange = async () => { if (f.rf.files[0]) tryIt(await f.rf.files[0].text()); };
+    dlg.firstChild.onsubmit = (ev) => { ev.preventDefault(); if (f.reply.value.trim()) tryIt(f.reply.value); };
+    dlg.showModal(); dlg.querySelector('[data-copy]').focus();
+  };
+  $('#word').onclick = () => {
+    dlg.innerHTML = `<form><h2>Open in Word or Google Docs</h2><p>This saves your resume as a Word file.</p><ol><li><b>Word:</b> open the downloaded file.</li><li><b>Google Docs:</b> upload the file to Google Drive, then open it with Google Docs.</li></ol><p class="hint">Check the layout before you submit from there. Google Docs may show sideways organisation names the normal way up. Changes made there do not come back here.</p><div class="row2"><button type="button" data-no>Cancel</button><button class="main">Download Word file</button></div></form>`;
+    dlg.querySelector('[data-no]').onclick = () => dlg.close();
+    dlg.firstChild.onsubmit = (ev) => { ev.preventDefault(); dlg.close(); download(`${fileName(`${data.details?.roll ?? ''} ${title}`)}.docx`, toDocx(data, LOGO_BYTES)); };
+    dlg.showModal(); dlg.querySelector('.main').focus();
+  };
 
   function checks() {
     const all = []; const walk = (v, k) => { if (typeof v === 'string') all.push([k, plain(v)]); else if (v && typeof v === 'object') Object.entries(v).forEach(([x, y]) => x !== 'ph' && x !== 'type' && x !== 't' && walk(y, x)); };
@@ -520,7 +634,7 @@ export function openEditor(root, rec, lastDetails) {
 
   return () => {
     removeEventListener('beforeprint', beforePrint); removeEventListener('afterprint', afterPrint); afterPrint();
-    removeEventListener('beforeunload', leave); removeEventListener('resize', onResize); removeEventListener('keydown', keys);
+    removeEventListener('beforeunload', leave); document.removeEventListener('selectionchange', onSelect); removeEventListener('pointerdown', shut); removeEventListener('resize', onResize); removeEventListener('keydown', keys);
     save(); dead = true; clearTimeout(timer);
   };
 }

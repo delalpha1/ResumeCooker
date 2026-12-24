@@ -3,14 +3,25 @@
 // All text passes through clean(), which rebuilds markup from a small allowlist.
 
 export const FONTS = {
-  carlito: { name: 'Calibri style', css: "'Carlito', 'Calibri', sans-serif" },
-  arimo: { name: 'Arial style', css: "'Arimo', 'Arial', sans-serif" },
-  tinos: { name: 'Times New Roman style', css: "'Tinos', 'Times New Roman', serif" },
-  caladea: { name: 'Cambria style', css: "'Caladea', 'Cambria', serif" },
+  carlito: { name: 'Calibri style', css: "'Carlito', 'Calibri', sans-serif", word: 'Calibri' },
+  arimo: { name: 'Arial style', css: "'Arimo', 'Arial', sans-serif", word: 'Arial' },
+  tinos: { name: 'Times New Roman style', css: "'Tinos', 'Times New Roman', serif", word: 'Times New Roman' },
+  caladea: { name: 'Cambria style', css: "'Caladea', 'Cambria', serif", word: 'Cambria' },
+  gelasio: { name: 'Georgia style', css: "'Gelasio', 'Georgia', serif", word: 'Georgia' },
   lato: { name: 'Lato', css: "'Lato', sans-serif" },
+  inter: { name: 'Inter', css: "'Inter', sans-serif" },
+  'source-sans-3': { name: 'Source Sans', css: "'Source Sans 3', sans-serif", word: 'Source Sans 3' },
+  'open-sans': { name: 'Open Sans', css: "'Open Sans', sans-serif" },
+  roboto: { name: 'Roboto', css: "'Roboto', sans-serif" },
+  'ibm-plex-sans': { name: 'IBM Plex Sans', css: "'IBM Plex Sans', sans-serif" },
+  montserrat: { name: 'Montserrat', css: "'Montserrat', sans-serif" },
+  poppins: { name: 'Poppins', css: "'Poppins', sans-serif" },
+  'eb-garamond': { name: 'Garamond', css: "'EB Garamond', serif", word: 'EB Garamond' },
+  'source-serif-4': { name: 'Source Serif', css: "'Source Serif 4', serif", word: 'Source Serif 4' },
 };
 
 export const THEMES = [
+  { name: 'Default', bar: '#17365D', tint: '#DBE4F1' },
   { name: 'Navy', bar: '#002060', tint: '#E0E0E0' },
   { name: 'Blue', bar: '#1F497D', tint: '#DBE5F1' },
   { name: 'Royal blue', bar: '#2F5496', tint: '#C5D3EC' },
@@ -20,7 +31,7 @@ export const THEMES = [
 ];
 
 export const DEFAULT_STYLE = {
-  font: 'carlito', size: 10, bar: '#002060', tint: '#E0E0E0',
+  font: 'carlito', size: 10, bar: '#17365D', tint: '#DBE4F1',
   line: 0.5, lh: 1.2, pad: 1, labelW: 17, margin: 12,
   barSize: 11, barAlign: 'center', bullet: 'disc', lines: true,
 };
@@ -88,6 +99,8 @@ export function clean(html, ctx) {
       if (u) [start, end] = [`<a href="${escapeHtml(u)}" target="_blank" rel="noopener">`, '</a>'];
     } else if (name === 'span') {
       const fs = Number(attr(a, 'data-fs')), cls = attr(a, 'class');
+      const color = attr(a, 'data-c').toUpperCase();
+      if (/^#[\dA-F]{6}$/.test(color)) { start += `<span data-c="${color}" style="color:${color}">`; end = '</span>' + end; }
       const nb = /font-weight:\s*(normal|400)/.test(style) || /\bnb\b/.test(cls);
       const ni = /font-style:\s*normal/.test(style) || /\bni\b/.test(cls);
       const bold = /font-weight:\s*(bold|[6-9]00)/.test(style), ital = /font-style:\s*italic/.test(style);
@@ -106,8 +119,8 @@ export function clean(html, ctx) {
 
 const num = (v, lo, hi, d) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, +v)) : d);
 const hex = (v, d) => (/^#[\da-f]{6}$/i.test(v) ? v : d);
-const arr = (v) => (Array.isArray(v) ? v : []);
-const inkOn = (c) => {
+export const arr = (v) => (Array.isArray(v) ? v : []);
+export const inkOn = (c) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
   return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#000000' : '#FFFFFF';
 };
@@ -118,16 +131,26 @@ export function cleanStyle(s = {}) {
     font: Object.hasOwn(FONTS, s.font) ? s.font : d.font,
     size: num(s.size, 7, 13, d.size), bar: hex(s.bar, d.bar), tint: hex(s.tint, d.tint),
     line: num(s.line, 0.25, 1.5, d.line), lh: num(s.lh, 1, 1.6, d.lh), pad: num(s.pad, 0, 5, d.pad),
-    labelW: num(s.labelW, 10, 35, d.labelW), margin: num(s.margin, 6, 40, d.margin),
+    labelW: num(s.labelW, 10, 50, d.labelW), margin: num(s.margin, 6, 40, d.margin),
     barSize: num(s.barSize, 7, 16, d.barSize), barAlign: s.barAlign === 'left' ? 'left' : 'center',
     bullet: ['disc', 'small', 'ring'].includes(s.bullet) ? s.bullet : d.bullet, lines: s.lines !== false,
   };
 }
 
+/** Settings a single box can have of its own: width of its left title, of its group title, and line spacing. */
+export const own = (b) => Object.fromEntries([['w', 6, 70], ['gw', 2, 40], ['lh', 0.7, 2], ['tlh', 0.5, 2]].filter(([k]) => Number.isFinite(b?.[k])).map(([k, lo, hi]) => [k, num(b[k], lo, hi)]));
+
+/** Widths in points, shared by the page and the Word file. Dividers of different boxes line up when their widths are equal. */
+export function widths(st, b) {
+  const line = st.lines ? st.line : 0, W = PAGE.w - 2 * st.margin - 2 * line, o = own(b);
+  const lw = (W * (o.w ?? st.labelW)) / 100;
+  const gw = Math.min(lw - 12, o.gw != null ? (W * o.gw) / 100 : b?.vert !== false ? st.size * 1.9 : lw * 0.45);
+  return { W, lw, gw, line };
+}
+
 /** @returns {{html:string, css:string}} sheet contents, and the inline style for the .sheet element */
 export function renderSheet(data, { edit = false, logo = '/iitm-logo.png' } = {}) {
   const st = cleanStyle(data.style), ctx = { fns: [] };
-  const W = PAGE.w - 2 * st.margin;
   const ed = (path, html, cls = '', ph = '') => {
     const h = clean(html, ctx);
     return edit
@@ -142,20 +165,19 @@ export function renderSheet(data, { edit = false, logo = '/iitm-logo.png' } = {}
     return `<div class="ln ${t}">${ed(`${path}.${i}.h`, l?.h, 'grow', ph)}${l?.r != null ? ed(`${path}.${i}.r`, l.r, 'right', 'Year') : ''}</div>`;
   }).join('');
 
-  const entry = (e, path, labelPt) => {
+  const entry = (e, path, labelPt, tl = '') => {
     const body = `<div class="cell lines">${lines(e?.lines, `${path}.lines`)}</div>`;
     if (e?.label == null) return `<div class="row" style="grid-template-columns:minmax(0,1fr)">${body}</div>`;
-    return `<div class="row" style="grid-template-columns:${pt(labelPt)} minmax(0,1fr)"><div class="cell label tint">${ed(`${path}.label`, e.label, '', 'Title')}</div>${body}</div>`;
+    return `<div class="row" style="grid-template-columns:${pt(labelPt)} minmax(0,1fr)"><div class="cell label tint"${tl}>${ed(`${path}.label`, e.label, '', 'Title')}</div>${body}</div>`;
   };
 
   const block = (b, i) => {
-    const p = `blocks.${i}`, lw = (W * st.labelW) / 100;
+    const p = `blocks.${i}`, { lw, gw, line } = widths(st, b), o = own(b), tl = o.tlh ? ` style="--lh:${o.tlh};line-height:${o.tlh}"` : '';
     let inner = '';
     if (b?.type === 'bar') inner = `<div class="bar">${ed(`${p}.t`, b.t, '', 'SECTION NAME')}</div>`;
-    else if (b?.type === 'entry') inner = entry(b, p, lw);
+    else if (b?.type === 'entry') inner = entry(b, p, lw, tl);
     else if (b?.type === 'group') {
-      const gw = b.vert !== false ? st.size * 1.9 : lw * 0.45;
-      inner = `<div class="row" style="grid-template-columns:${pt(gw)} minmax(0,1fr)"><div class="cell label tint ${b.vert !== false ? 'vert' : ''}">${ed(`${p}.label`, b.label, '', 'Group')}</div><div class="cell kids">${arr(b.kids).map((k, j) => entry(k, `${p}.kids.${j}`, lw - gw)).join('')}</div></div>`;
+      inner = `<div class="row" style="grid-template-columns:${pt(gw)} minmax(0,1fr)"><div class="cell label tint ${b.vert !== false ? 'vert' : ''}"${tl}>${ed(`${p}.label`, b.label, '', 'Group')}</div><div class="cell kids">${arr(b.kids).map((k, j) => entry(k, `${p}.kids.${j}`, lw - gw - line)).join('')}</div></div>`;
     } else if (b?.type === 'table') {
       const cols = arr(b.cols).map((c) => num(c, 1, 1000, 10));
       const tpl = cols.map((c) => `minmax(0,${c}fr)`).join(' ');
@@ -167,9 +189,9 @@ export function renderSheet(data, { edit = false, logo = '/iitm-logo.png' } = {}
         }).join('')}</div>`;
       }).join('');
       inner = b.side == null ? rows
-        : `<div class="row" style="grid-template-columns:${pt(lw)} minmax(0,1fr)"><div class="cell label tint">${ed(`${p}.side`, b.side, '', 'Title')}</div><div class="cell kids">${rows}</div></div>`;
+        : `<div class="row" style="grid-template-columns:${pt(lw)} minmax(0,1fr)"><div class="cell label tint"${tl}>${ed(`${p}.side`, b.side, '', 'Title')}</div><div class="cell kids">${rows}</div></div>`;
     }
-    return `<div class="block" ${edit ? `data-b="${i}"` : ''}>${inner}</div>`;
+    return `<div class="block"${o.lh ? ` style="--lh:${o.lh};line-height:${o.lh}"` : ''}${edit ? ` data-b="${i}"` : ''}>${inner}</div>`;
   };
 
   const h = data.header ?? {};
@@ -217,6 +239,14 @@ export const educationBlocks = (dept) => [
   },
 ];
 
+// Where a comment can point. Anything else in an imported file is ignored.
+export const FIELD = /^(header\.l[12]|notes|fn\.[a-z\d]{1,12}|blocks\.\d{1,3}\.(t|label|side|rows\.\d+\.\d+|(kids\.\d+\.)?lines\.\d+\.[hr]|kids\.\d+\.label))$/;
+const okId = (v) => (/^\w{1,24}$/.test(v) ? v : null);
+/** Comments and suggested changes from a reviewer. */
+export const cleanNotes = (v) => arr(v).slice(0, 200).filter((n) => FIELD.test(n?.p) && okId(n.id)).map((n) => ({
+  id: n.id, p: n.p, by: String(n.by ?? '').slice(0, 60), q: clean(String(n.q ?? '').slice(0, 8000)), text: String(n.text ?? '').slice(0, 2000), ...(typeof n.s === 'string' && { s: clean(n.s.slice(0, 8000)) }),
+})).filter((n) => n.text || n.s != null);
+
 /** Rebuild a resume from untrusted data, such as an imported file, keeping only what the editor understands. */
 export function normalize(d) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.blocks)) throw new Error('Not a resume');
@@ -224,7 +254,8 @@ export function normalize(d) {
   const cap = (v, n) => arr(v).slice(0, n);
   const linesOf = (v) => { const l = cap(v, 80).map((x) => ({ t: ['b', 's', 'p'].includes(x?.t) ? x.t : 'b', h: text(x?.h), ...(x?.r != null && { r: text(x.r) }) })); return l.length ? l : [{ t: 'b', h: '' }]; };
   const entry = (b) => ({ type: 'entry', label: b?.label == null ? null : text(b.label), lines: linesOf(b?.lines) });
-  const block = (b) => {
+  const block = (b) => { const x = shape(b); return x && { ...x, ...own(b) }; };
+  const shape = (b) => {
     if (b?.type === 'bar') return { type: 'bar', t: text(b.t) };
     if (b?.type === 'entry') return entry(b);
     if (b?.type === 'group') { const kids = cap(b.kids, 30).map(entry); return kids.length ? { type: 'group', label: text(b.label), vert: b.vert !== false, kids } : null; }
@@ -240,6 +271,7 @@ export function normalize(d) {
     v: 1, style: cleanStyle(d.style ?? {}), blocks: cap(d.blocks, 200).map(block).filter(Boolean),
     details: p && typeof p === 'object' ? Object.fromEntries(['name', 'roll', 'pr', 'dept', 'github', 'linkedin'].map((k) => [k, short(p[k])])) : null,
     header: { l1: text(d.header?.l1), l2: text(d.header?.l2) }, notes: d.notes == null ? null : text(d.notes),
+    ...(cleanNotes(d.review).length && { review: cleanNotes(d.review) }),
     fn: Object.fromEntries(Object.entries(d.fn ?? {}).filter(([k]) => /^[a-z\d]{1,12}$/.test(k)).slice(0, 300).map(([k, v]) => [k, text(v)])),
   };
 }
