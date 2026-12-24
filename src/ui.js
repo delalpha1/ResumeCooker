@@ -1,4 +1,5 @@
 import logoData from './iitm-logo.png';
+import icon from './icon.svg';
 
 // A short blob address keeps the 40 KB picture out of every redraw.
 const [head, b64] = logoData.split(',');
@@ -22,3 +23,6 @@ export const fileName = (s) => s.replace(/[^\w -]+/g, '').trim().replace(/\s+/g,
 const KEY = 'resumecooker:colours';
 export function recentColours() { try { return JSON.parse(localStorage.getItem(KEY)).filter((c) => /^#[\dA-F]{6}$/.test(c)).slice(0, 7); } catch { return []; } }
 export function addRecent(c) { c = c.toUpperCase(); try { localStorage.setItem(KEY, JSON.stringify([c, ...recentColours().filter((x) => x !== c)].slice(0, 7))); } catch { /* only a convenience */ } }
+
+/** The website's own logo and name. The IITM logo belongs on resumes only. */
+export const BRAND = `<img src="${icon}" alt=""><b>ResumeCooker</b>`;

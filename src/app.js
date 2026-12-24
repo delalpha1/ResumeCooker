@@ -3,7 +3,7 @@ import { openEditor } from './editor.js';
 import { openReview } from './review.js';
 import { mergeNotes, readShared } from './share.js';
 import * as store from './store.js';
-import { LOGO, toast, download, fileName } from './ui.js';
+import { BRAND, LOGO, toast, download, fileName } from './ui.js';
 
 const app = document.getElementById('app');
 let closeView = null;
@@ -15,7 +15,7 @@ const ago = (t) => {
 
 function showDash() {
   const rs = store.list(), online = location.protocol.startsWith('http');
-  app.innerHTML = `<div class="top"><b>ResumeCooker</b><span class="sp"></span>
+  app.innerHTML = `<div class="top">${BRAND}<span class="sp"></span>
     ${online ? `<a class="btn" href="${e(location.pathname)}" download="ResumeCooker.html">Download for offline use</a>` : ''}<button id="import">Import file</button>${rs.length ? '<button id="all">Export all</button>' : ''}<input type="file" id="file" accept=".json,application/json" hidden></div>
   <main class="dash"><h1>Your resumes</h1><p class="note">Your resumes are saved only in this browser, on this computer. Nothing is uploaded. Export a file to keep a backup or to carry on from another computer. On a shared computer, export and then delete your resumes when you finish.</p>
   <div class="grid"><button class="new" id="new"><span>+</span>Create resume</button>

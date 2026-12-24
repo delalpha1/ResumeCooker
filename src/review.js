@@ -1,7 +1,7 @@
 // What a reviewer sees after opening a feedback link: the resume, with comments and suggested edits.
 import { PAGE, clean, escapeHtml as e, plain, renderSheet } from './shared/render.js';
 import { copyText, reviewReply } from './share.js';
-import { LOGO, download, fileName, toast } from './ui.js';
+import { BRAND, LOGO, download, fileName, toast } from './ui.js';
 
 const get = (o, p) => p.split('.').reduce((x, k) => x?.[k], o);
 
@@ -9,7 +9,7 @@ export function openReview(root, { id, title, data }) {
   const KEY = `resumecooker:review:${id}`; let notes = {}, cur = null, dead = false;
   const orig = (p) => clean(get(data, p) ?? '');
   try { for (const [p, n] of Object.entries(JSON.parse(sessionStorage.getItem(KEY)) ?? {})) if (typeof get(data, p) === 'string' && orig(p) === n.q) notes[p] = n; } catch { /* start fresh */ }
-  root.innerHTML = `<div class="rv"><div class="top"><b>ResumeCooker</b><span class="hint">Reviewing “${e(title)}”</span><span class="sp"></span><button class="main" id="send">Send feedback back</button></div>
+  root.innerHTML = `<div class="rv"><div class="top">${BRAND}<span class="hint">Reviewing “${e(title)}”</span><span class="sp"></span><button class="main" id="send">Send feedback back</button></div>
     <div class="desk"><div class="zoom"><div class="sheet"></div></div></div><aside class="side r"><section id="one"></section><section id="all"></section></aside><dialog id="dlg"></dialog></div>`;
   const $ = (s) => root.querySelector(s), sheet = $('.sheet'), wrap = $('.zoom'), desk = $('.desk'), dlg = $('#dlg');
   const field = (p) => sheet.querySelector(`[data-p="${CSS.escape(p)}"]`);
