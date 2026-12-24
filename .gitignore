@@ -4,3 +4,4 @@ BestResumes/
 *.pdf
 .env
 *.log
+dist/

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clean, renderSheet, blankResume, educationBlocks, headerFrom, safeUrl } from '../public/shared/render.js';
+import { clean, renderSheet, blankResume, educationBlocks, headerFrom, safeUrl } from '../src/shared/render.js';
 
 test('keeps formatting students use', () => {
   const h = '<b>Won</b> <i>1<sup>st</sup></i> of <u>500</u><br>H<sub>2</sub>O &amp; ₹5';

@@ -2,45 +2,34 @@
 
 Making lives easier for IITM students by allowing partially automated resume formatting instead of students having to struggle with Word and moving around text pixel by pixel.
 
-Students build a one-page resume in the institute's usual format on this website.
+**Use it: https://delalpha1.github.io/ResumeCooker/**
 
-- Log in with a smail address and password, then create, reopen, duplicate or delete resumes
+- Create, reopen, duplicate and delete resumes. No account needed
 - A short details form fills in the header and the first education row
 - Add boxes with one click: section headings, roles with points, several roles under one organisation, highlight strips, course grids, skills rows, project titles, tables and more
 - Bold, italic, links, text size, five fonts, colours, spacing, line thickness and automatic footnote numbers
-- Shows how full the page is, can tighten it to fit one page, and downloads an A4 PDF that matches the screen
+- Shows how full the page is, can tighten it to fit one page, and saves an A4 PDF through the browser's print window
 
-## Run it
+## Where resumes are kept
 
-You need [Node.js](https://nodejs.org) 24 or newer, and Chrome, Edge or Chromium for the PDF download.
+Only in the student's own browser, on that computer. Nothing is uploaded, and the page is blocked from contacting any other site. Clearing the browser's site data deletes the resumes, so use **Export** to keep a backup or move to another computer, and **Import file** to bring it back.
+
+**Download for offline use** saves the whole site as one HTML file that works without internet. Resumes made in the downloaded file and on the website are kept separately.
+
+## Change it
+
+You need [Node.js](https://nodejs.org) 24 or newer.
 
 ```
 npm install
-npm start
+npm run build
 ```
 
-Then open http://localhost:3000. Run the tests with `npm test`.
-
-## Settings
-
-| Variable | Meaning | Default |
-| --- | --- | --- |
-| `PORT`, `HOST` | Where the site listens | `3000`, `127.0.0.1` |
-| `DB_PATH` | The database file. Back this up | `data/resumes.db` |
-| `CHROME_PATH` | The browser used to make PDFs | found automatically |
-| `BREVO_API_KEY`, `MAIL_FROM` | Turns on emailed codes for sign-up and password reset, sent through [Brevo](https://www.brevo.com). `MAIL_FROM` is the sender address | off |
-| `TRUST_PROXY` | Set to `1` behind a hosting service, so login limits see each visitor's address | off |
-| `COOKIE_SECURE` | Set to `1` when the site is served over https | off |
-
-## Putting it online
-
-- Without the email settings, sign-ups are not confirmed. The site therefore refuses to start on a public address until they are set.
-- The `Dockerfile` installs everything, including Chromium for the PDFs. Mount a permanent disk at `/data`, or every account and resume is lost on each update. It has not been built or tried on a host yet.
-- Back up `/data/resumes.db`. It holds students' personal details.
+Then open `dist/index.html`. `npm test` builds the site and tests it, using Chrome, Edge or Chromium when one is installed. `npm run publish-site` builds it and puts it on the `gh-pages` branch, which GitHub Pages serves.
 
 ## How it is built
 
-`public/shared/render.js` turns a saved resume into the page. The editor and the PDF both use it with `public/sheet.css`, so they stay the same. `public/editor.js` is the editor, `server.js` handles accounts and saving, `mail.js` sends codes, and `pdf.js` prints the page.
+`src/shared/render.js` turns a saved resume into the page. The editor and the PDF both use it with `src/sheet.css`, so they stay the same. `src/editor.js` is the editor, `src/store.js` saves, imports and exports, and `build.js` packs everything into one file.
 
 Never commit real student resumes. `BestResumes/`, `data/` and all PDFs are ignored by git.
 

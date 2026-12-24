@@ -216,3 +216,30 @@ export const educationBlocks = (dept) => [
     ph: [[], ['Program', 'Institution', '0.00/10', 'Year'], ['Class XII (Board)', 'School or college, city', '00.0%', 'Year'], ['Class X (Board)', 'School, city', '00.0%', 'Year']],
   },
 ];
+
+/** Rebuild a resume from untrusted data, such as an imported file, keeping only what the editor understands. */
+export function normalize(d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.blocks)) throw new Error('Not a resume');
+  const text = (v) => (typeof v === 'string' ? clean(v.slice(0, 8000)) : ''), short = (v) => (typeof v === 'string' ? v.slice(0, 300) : '');
+  const cap = (v, n) => arr(v).slice(0, n);
+  const linesOf = (v) => { const l = cap(v, 80).map((x) => ({ t: ['b', 's', 'p'].includes(x?.t) ? x.t : 'b', h: text(x?.h), ...(x?.r != null && { r: text(x.r) }) })); return l.length ? l : [{ t: 'b', h: '' }]; };
+  const entry = (b) => ({ type: 'entry', label: b?.label == null ? null : text(b.label), lines: linesOf(b?.lines) });
+  const block = (b) => {
+    if (b?.type === 'bar') return { type: 'bar', t: text(b.t) };
+    if (b?.type === 'entry') return entry(b);
+    if (b?.type === 'group') { const kids = cap(b.kids, 30).map(entry); return kids.length ? { type: 'group', label: text(b.label), vert: b.vert !== false, kids } : null; }
+    if (b?.type !== 'table') return null;
+    const cols = cap(b.cols, 8).map((c) => num(c, 1, 1000, 10)), n = cols.length;
+    const rows = cap(b.rows, 80).map((r) => cols.map((_, i) => text(arr(r)[i])));
+    if (!n || !rows.length) return null;
+    const pick = (v) => [...new Set(arr(v))].filter((i) => Number.isInteger(i) && i >= 0 && i < n);
+    return { type: 'table', cols, rows, head: !!b.head, fill: !!b.fill, side: b.side == null ? null : text(b.side), tint: pick(b.tint), left: pick(b.left), ...(Array.isArray(b.ph) && { ph: rows.map((_, i) => cap(b.ph[i], n).map(short)) }) };
+  };
+  const p = d.details;
+  return {
+    v: 1, style: cleanStyle(d.style ?? {}), blocks: cap(d.blocks, 200).map(block).filter(Boolean),
+    details: p && typeof p === 'object' ? Object.fromEntries(['name', 'roll', 'pr', 'dept', 'github', 'linkedin'].map((k) => [k, short(p[k])])) : null,
+    header: { l1: text(d.header?.l1), l2: text(d.header?.l2) }, notes: d.notes == null ? null : text(d.notes),
+    fn: Object.fromEntries(Object.entries(d.fn ?? {}).filter(([k]) => /^[a-z\d]{1,12}$/.test(k)).slice(0, 300).map(([k, v]) => [k, text(v)])),
+  };
+}

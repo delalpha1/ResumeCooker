@@ -1,5 +1,6 @@
 import { renderSheet, clean, plain, cleanStyle, educationBlocks, headerFrom, safeUrl, escapeHtml as e, FONTS, THEMES, DEPARTMENTS, PAGE } from './shared/render.js';
-import { api, toast } from './app.js';
+import * as store from './store.js';
+import { LOGO, toast, fileName } from './ui.js';
 
 const B = (h = '') => ({ t: 'b', h }), S = (h = '') => ({ t: 's', h });
 const TITLE = '<b>Organisation</b><br>Role<br><i>(Mon ’YY – Mon ’YY)</i>';
@@ -35,10 +36,10 @@ export function openEditor(root, rec, lastDetails) {
   data.fn ??= {}; data.style = cleanStyle(data.style);
   let sel = null, focus = null, scale = 0.35, zoomMode = 'fit', full = 0;
   const undo = [], redo = []; let lastSnap = { key: '', at: 0 };
-  let dirty = false, saving = null, timer = 0, stuck = false, dead = false;
+  let dirty = false, timer = 0, stuck = false, dead = false;
 
   root.innerHTML = `<div class="ed-app">
-  <div class="top"><button id="back">← My resumes</button><input id="title" aria-label="Resume name" maxlength="80"><span class="hint" id="state">Saved</span><span class="sp"></span>
+  <div class="top"><button id="back">← My resumes</button><input id="title" aria-label="Resume name" maxlength="80"><span class="hint" id="state">Saved in this browser</span><span class="sp"></span>
     <div class="fit" id="fit"><span></span><i><u></u></i></div><button id="fitbtn" title="Tighten spacing, then text size, until it fits">Fit to one page</button><button class="main" id="pdf">Download PDF</button></div>
   <div class="tools" role="toolbar" aria-label="Formatting">
     <button data-u="undo" title="Undo (Ctrl+Z)">↶</button><button data-u="redo" title="Redo (Ctrl+Y)">↷</button><span class="bar-sep"></span>
@@ -61,19 +62,16 @@ export function openEditor(root, rec, lastDetails) {
   /* ---- saving ---- */
   const state = (t) => { if (!dead) $('#state').textContent = t; };
   const changed = () => { dirty = true; state('Saving…'); clearTimeout(timer); timer = setTimeout(save, 800); };
-  async function save(opts) {
+  function save() {
     clearTimeout(timer);
-    if (saving) { await saving; }
     if (!dirty || stuck) return !stuck;
-    dirty = false;
-    saving = api('PUT', `/resumes/${rec.id}`, { title, data, rev }, opts).then((r) => { rev = r.rev; state(dirty ? 'Saving…' : 'Saved'); return true; }, (x) => {
-      dirty = true; state('Not saved');
-      if (x.status === 409) { stuck = true; toast(x.message, 10000); } else if (x.status !== 401) { toast(x.message); if (!dead) timer = setTimeout(save, 5000); }
+    try { rev = store.save(rec.id, { title, data, rev }).rev; dirty = false; state('Saved in this browser'); return true; } catch (x) {
+      state('Not saved'); toast(x.message, 10000);
+      if (x.code === 'conflict') stuck = true;
       return false;
-    });
-    const ok = await saving; saving = null; return ok;
+    }
   }
-  const leave = (ev) => { if (dirty) { save(JSON.stringify(data).length < 60000 ? { keepalive: true } : undefined); ev.preventDefault(); } };
+  const leave = (ev) => { if (!save()) ev.preventDefault(); };
   addEventListener('beforeunload', leave);
 
   /* ---- history ---- */
@@ -121,7 +119,7 @@ export function openEditor(root, rec, lastDetails) {
   /* ---- drawing ---- */
   function draw(caret) {
     const c = caret === undefined ? saveCaret() : caret;
-    const { html, css } = renderSheet(data, { edit: true });
+    const { html, css } = renderSheet(data, { edit: true, logo: LOGO });
     sheet.style.cssText = css; sheet.innerHTML = html;
     if (c) putCaret(c.p, c.a, c.b);
     place(); measure();
@@ -480,18 +478,22 @@ export function openEditor(root, rec, lastDetails) {
     if (full > 1) { data.style = orig; undo.pop(); draw(null); toast('There is too much text for one page, even at 8.5 pt. Shorten or remove some points.', 6000); } else toast('Now fits on one page. Press Ctrl+Z to go back.');
     stylePanel();
   };
-  $('#pdf').onclick = async (ev) => {
+  // Printing uses a clean copy of the page, for the button and for Ctrl+P alike.
+  const paper = document.getElementById('paper'), pageTitle = document.title;
+  const beforePrint = () => {
+    const { html, css } = renderSheet(data, { logo: LOGO });
+    paper.innerHTML = `<div class="sheet" style="${e(css)}">${html}</div>`;
+    document.title = fileName(`${data.details?.roll ?? ''} ${title}`); // browsers suggest this as the file name
+  };
+  const afterPrint = () => { paper.innerHTML = ''; document.title = pageTitle; };
+  addEventListener('beforeprint', beforePrint); addEventListener('afterprint', afterPrint);
+  $('#pdf').onclick = () => {
     if (full > 1.0005) return toast('This is longer than one page. Press “Fit to one page” or shorten some points.', 5000);
-    const b = ev.currentTarget; b.disabled = true; b.textContent = 'Making PDF…';
-    try {
-      if (!await save()) throw new Error('Could not save your latest changes, so the PDF was not made.');
-      const r = await fetch(`/api/resumes/${rec.id}/pdf`);
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'Could not make the PDF');
-      const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob());
-      a.download = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') ?? '')?.[1] ?? 'resume.pdf';
-      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    } catch (x) { toast(x.message, 6000); }
-    b.disabled = false; b.textContent = 'Download PDF';
+    save();
+    dlg.innerHTML = `<form><h2>Save your PDF</h2><p>Your browser's print window opens next.</p><ol><li>For the printer or destination, choose <b>Save as PDF</b>.</li><li>Leave paper size on <b>A4</b>, margins on <b>Default</b> and scale on <b>100</b> or <b>Default</b>.</li><li>Press <b>Save</b>.</li></ol><div class="row2"><button type="button" data-no>Cancel</button><button class="main">Continue</button></div></form>`;
+    dlg.querySelector('[data-no]').onclick = () => dlg.close();
+    dlg.firstChild.onsubmit = (ev) => { ev.preventDefault(); dlg.close(); document.fonts.ready.then(() => print()); };
+    dlg.showModal(); dlg.querySelector('.main').focus();
   };
 
   const onResize = () => { if (zoomMode === 'fit') zoom(); else place(); };
@@ -501,8 +503,9 @@ export function openEditor(root, rec, lastDetails) {
   document.fonts.addEventListener('loadingdone', () => { if (!dead) { place(); measure(); } });
   if (!data.details) askDetails();
 
-  return async () => {
+  return () => {
+    removeEventListener('beforeprint', beforePrint); removeEventListener('afterprint', afterPrint); afterPrint();
     removeEventListener('beforeunload', leave); removeEventListener('resize', onResize); removeEventListener('keydown', keys);
-    await save(); dead = true; clearTimeout(timer);
+    save(); dead = true; clearTimeout(timer);
   };
 }
