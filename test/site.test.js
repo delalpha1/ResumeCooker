@@ -41,3 +41,12 @@ test('the IITM logo is only ever on a resume', { skip }, async () => {
   const r = await b.run(`${wait} $('#back')?.click(); await wait(200); const all=[...document.images]; return [all.length, all.filter(i=>!i.closest('.sheet')).length, $('link[rel=icon]').href.slice(0,18)]`);
   assert.deepEqual(r, [1, 0, 'data:image/svg+xml']);
 });
+test('+ Role adds a role to a group, and turns a single role into a group', { skip }, async () => {
+  const r = await b.run(`${wait} $('#new').click(); await wait(300); const f=$('dialog form').elements; f.name.value='Asha Example'; f.roll.value='AB24B001'; f.dept.value='Physics'; $('dialog form').requestSubmit();
+    const pal=(t)=>[...document.querySelectorAll('.pal button')].find(x=>x.textContent.trim().startsWith(t)).click(), role=$('[data-f=role]'), n=()=>document.querySelectorAll('.zoom .sel [data-p$=".lines.0.h"]').length, seen=[];
+    pal('Section heading'); seen.push(getComputedStyle(role).display); pal('Several roles'); seen.push(getComputedStyle(role).display!=='none', n()); role.click(); seen.push(n(), document.activeElement.dataset.p);
+    pal('Role with points'); const l=$('.zoom .sel .ed'); l.innerHTML='<b>Example Club</b><br>Head<br><i>(Jan ’24)</i>'; l.dispatchEvent(new InputEvent('input',{bubbles:true})); role.click();
+    seen.push(n(), ...[...document.querySelectorAll('.zoom .sel .ed')].filter(x=>/label$/.test(x.dataset.p)).map(x=>x.innerText)); return seen`);
+  assert.deepEqual(r.slice(0, 4), ['none', true, 2, 3]); assert.match(r[4], /kids\.2\.lines\.0\.h$/);
+  assert.deepEqual(r.slice(5, 8), [2, 'Example Club', 'Head\n(Jan ’24)']);
+});

@@ -52,7 +52,7 @@ export function openEditor(root, rec, lastDetails) {
   </div>
   <aside class="side l"><h3>Add a box</h3><div class="pal">${PALETTE.map(([n, c, cells], i) => `<button data-add="${i}">${n}<span class="pv" aria-hidden="true" style="grid-template-columns:${c}">${cells.map((k) => `<s class="${k}"></s>`).join('')}</span></button>`).join('')}</div></aside>
   <div class="desk"><div class="zoom"><div class="sheet"></div><div class="endline"><span>End of page</span></div><div class="drop"></div>
-    <div class="float" role="toolbar" aria-label="Selected box"><button class="grip" draggable="true" title="Drag to move">⠿</button><button data-f="up" title="Move up">↑</button><button data-f="down" title="Move down">↓</button><button data-f="dup" title="Duplicate">⧉</button><button data-f="del" class="danger" title="Delete box">✕</button></div></div></div>
+    <div class="float" role="toolbar" aria-label="Selected box"><button data-f="role" title="Add another role in this organisation">+ Role</button><button class="grip" draggable="true" title="Drag to move">⠿</button><button data-f="up" title="Move up">↑</button><button data-f="down" title="Move down">↓</button><button data-f="dup" title="Duplicate">⧉</button><button data-f="del" class="danger" title="Delete box">✕</button></div></div></div>
   <aside class="side r"><section id="box"></section><section id="style"></section><section><h3>Before you submit</h3><ul class="checks" id="checks"></ul></section></aside>
   <dialog id="dlg"></dialog></div>`;
   const $ = (s) => root.querySelector(s);
@@ -153,6 +153,7 @@ export function openEditor(root, rec, lastDetails) {
     float.style.display = el ? 'flex' : 'none';
     if (!el) return;
     el.classList.add('sel');
+    float.querySelector('[data-f=role]').hidden = !(data.blocks[sel].type === 'group' || data.blocks[sel].label != null);
     const w = wrap.getBoundingClientRect(), r = el.getBoundingClientRect();
     const up = r.top - w.top - float.offsetHeight - 3;
     float.style.top = `${up > 0 ? up : r.bottom - w.top + 3}px`; float.style.right = '4px';
@@ -192,6 +193,19 @@ export function openEditor(root, rec, lastDetails) {
     const i = sel == null ? data.blocks.length : sel + 1;
     change(() => { data.blocks.splice(i, 0, ...[make(data)].flat()); sel = i; focus = null; });
     putCaret(firstField(i), 'end');
+  }
+
+  // Adds a role below the one being edited. A box with a single role becomes a group, keeping its organisation name.
+  function addRole() {
+    const b = data.blocks[sel], p = at(), one = b.type === 'entry';
+    const k = one ? 0 : p.i === sel && p.kid != null ? p.kid : b.kids.length - 1;
+    change(() => {
+      if (one) {
+        const [org, ...rest] = (b.label ?? '').split('<br>'), named = plain(org) && plain(rest.join(' ')) && (org.match(/<\w/g) ?? []).length === (org.match(/<\//g) ?? []).length;
+        data.blocks[sel] = { type: 'group', label: named ? org.replace(/<\/?b>/g, '') : 'Organisation', vert: true, kids: [{ ...b, label: named ? rest.join('<br>').replace(/^(?!<)[^<]+/, '<b>$&</b>') : b.label ?? ROLE }, newEntry(ROLE)] };
+      } else b.kids.splice(k + 1, 0, newEntry(ROLE));
+    });
+    putCaret(`blocks.${sel}.kids.${k + 1}.lines.0.h`, 0);
   }
 
   /* ---- typing ---- */
@@ -390,10 +404,10 @@ export function openEditor(root, rec, lastDetails) {
         }
         add('Title on left', () => change(() => { host.label = host.label == null ? TITLE : null; }), host.label != null);
       }
-      if (b.type === 'entry') add('Split into several roles', () => change(() => { data.blocks[sel] = { type: 'group', label: 'Organisation', vert: true, kids: [{ ...b, label: b.label ?? ROLE }, newEntry(ROLE)] }; focus = null; }));
+      if (b.type === 'entry') add('+ Role in this organisation', addRole);
       if (b.type === 'group') {
         const k = p.i === sel && p.kid != null ? p.kid : b.kids.length - 1;
-        add('+ Role', () => { change(() => b.kids.splice(k + 1, 0, newEntry(ROLE))); putCaret(`blocks.${sel}.kids.${k + 1}.lines.0.h`, 0); });
+        add('+ Role', addRole);
         if (b.kids.length > 1) add('Remove role', () => change(() => { b.kids.splice(k, 1); focus = null; }));
         if (k > 0) add('Role up', () => change(() => { b.kids.splice(k - 1, 0, ...b.kids.splice(k, 1)); focus = null; }));
         add('Vertical title', () => change(() => { b.vert = b.vert === false; }), b.vert !== false);
@@ -446,6 +460,7 @@ export function openEditor(root, rec, lastDetails) {
   float.addEventListener('mousedown', (ev) => { if (!ev.target.closest('.grip')) ev.preventDefault(); });
   float.addEventListener('click', (ev) => {
     const f = ev.target.closest('button')?.dataset.f, B2 = data.blocks, i = sel; if (!f) return;
+    if (f === 'role') addRole();
     if (f === 'up' && i > 0) change(() => { B2.splice(i - 1, 0, ...B2.splice(i, 1)); sel--; focus = null; });
     if (f === 'down' && i < B2.length - 1) change(() => { B2.splice(i + 1, 0, ...B2.splice(i, 1)); sel++; focus = null; });
     if (f === 'dup') change(() => { B2.splice(i + 1, 0, clone(B2[i])); sel++; focus = null; });
