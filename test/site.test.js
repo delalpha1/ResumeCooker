@@ -37,3 +37,7 @@ test('printing gives one A4 page that matches the editor', { skip }, async () =>
   assert.equal(await b.run('return document.querySelector("#paper").innerHTML'), '');
 });
 test('ran with no errors and asked the network for nothing', { skip }, () => { assert.deepEqual(b.errors, []); assert.deepEqual(b.requests, []); });
+test('the IITM logo is only ever on a resume', { skip }, async () => {
+  const r = await b.run(`${wait} $('#back')?.click(); await wait(200); const all=[...document.images]; return [all.length, all.filter(i=>!i.closest('.sheet')).length, $('link[rel=icon]').href.slice(0,18)]`);
+  assert.deepEqual(r, [1, 0, 'data:image/svg+xml']);
+});
