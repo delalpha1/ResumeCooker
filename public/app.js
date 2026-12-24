@@ -15,32 +15,50 @@ export async function api(method, path, body, opts = {}) {
   try { r = await fetch('/api' + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body), ...opts }); } catch { throw Object.assign(new Error('Could not reach the website. Check your connection.'), { status: 0 }); }
   const v = await r.json().catch(() => ({}));
   if (!r.ok) {
-    if (r.status === 401 && !/login|signup/.test(path)) showAuth();
+    if (r.status === 401 && !/login|signup|confirm|forgot|reset/.test(path)) showAuth();
     throw Object.assign(new Error(v.error ?? 'Something went wrong'), { status: r.status });
   }
   return v;
 }
 
-function showAuth(signup = false) {
+const AUTH = {
+  login: { h: 'Log in', p: 'Build your resume in the IITM format, without fighting Word.', go: 'Log in', path: '/login', f: ['email', 'password'] },
+  signup: { h: 'Create your account', p: 'Build your resume in the IITM format, without fighting Word.', go: 'Create account', path: '/signup', f: ['email', 'password', 'again'], fresh: true },
+  confirm: { h: 'Check your smail', go: 'Confirm', path: '/confirm', f: ['code'], again: '/signup' },
+  forgot: { h: 'Reset your password', p: 'We will email a code to your smail.', go: 'Send code', path: '/forgot', f: ['email'] },
+  reset: { h: 'Choose a new password', go: 'Save and log in', path: '/reset', f: ['code', 'password', 'again'], fresh: true, again: '/forgot' },
+};
+function showAuth(mode = 'login', was = {}) {
   closeView?.(); closeView = null;
+  const m = AUTH[mode], field = {
+    email: () => `<label>Smail address<input name="email" type="email" autocomplete="username" placeholder="ab24b001@smail.iitm.ac.in" value="${e(was.email)}" required></label>`,
+    code: () => '<label>Code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required></label>',
+    password: () => `<label>${mode === 'reset' ? 'New password' : 'Password'}<input name="password" type="password" autocomplete="${m.fresh ? 'new-password' : 'current-password'}" minlength="${m.fresh ? 8 : 1}" required>${m.fresh ? '<small>At least 8 characters. Choose a new one, not your institute password.</small>' : ''}</label>`,
+    again: () => '<label>Repeat password<input name="again" type="password" autocomplete="new-password" required></label>',
+  };
+  const link = (to, text) => `<button type="button" class="link" data-to="${to}">${text}</button>`;
   app.innerHTML = `<main class="auth"><form>
     <img src="/iitm-logo.png" alt="IIT Madras logo">
-    <div><h1>${signup ? 'Create your account' : 'Log in'}</h1><p class="hint">Build your resume in the IITM format, without fighting Word.</p></div>
-    <label>Smail address<input name="email" type="email" autocomplete="username" placeholder="ab24b001@smail.iitm.ac.in" required></label>
-    <label>Password<input name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" minlength="${signup ? 8 : 1}" required>${signup ? '<small>At least 8 characters. Choose a new one, not your institute password.</small>' : ''}</label>
-    ${signup ? '<label>Repeat password<input name="again" type="password" autocomplete="new-password" required></label>' : ''}
+    <div><h1>${m.h}</h1><p class="hint">${m.p ?? `We sent a 6-digit code to ${e(was.email)}. It can take a minute, so check spam too.`}</p></div>
+    ${m.f.map((k) => field[k]()).join('')}
     <p class="err" role="alert"></p>
-    <button class="main">${signup ? 'Create account' : 'Log in'}</button>
-    <p class="hint">${signup ? 'Already have an account?' : 'New here?'} <button type="button" class="link">${signup ? 'Log in' : 'Create an account'}</button></p>
+    <button class="main">${m.go}</button>
+    <p class="hint">${mode === 'login' ? `New here? ${link('signup', 'Create an account')}<br>${link('forgot', 'Forgot your password?')}` : `${m.again ? '<button type="button" class="link" id="resend">Send a new code</button> or ' : ''}${link('login', m.again ? 'go back to log in' : 'Back to log in')}`}</p>
   </form></main>`;
-  const f = app.querySelector('form'), err = app.querySelector('.err');
-  f.email.focus();
-  f.querySelector('.link').onclick = () => showAuth(!signup);
+  const f = app.querySelector('form'), err = app.querySelector('.err'), el = f.elements;
+  f.querySelector('input').focus();
+  f.querySelectorAll('[data-to]').forEach((b) => { b.onclick = () => showAuth(b.dataset.to, { email: el.email?.value ?? was.email }); });
+  const again = f.querySelector('#resend');
+  if (again) again.onclick = async () => { err.textContent = ''; again.disabled = true; try { await api('POST', m.again, was); toast('New code sent'); } catch (x) { err.textContent = x.message; } again.disabled = false; };
   f.onsubmit = async (ev) => {
     ev.preventDefault();
-    if (signup && f.password.value !== f.again.value) { err.textContent = 'The two passwords do not match'; return; }
+    if (el.again && el.password.value !== el.again.value) { err.textContent = 'The two passwords do not match'; return; }
+    const v = { email: el.email?.value ?? was.email, password: el.password?.value ?? was.password, code: el.code?.value };
     const btn = f.querySelector('.main'); btn.disabled = true; err.textContent = '';
-    try { await api('POST', signup ? '/signup' : '/login', { email: f.email.value, password: f.password.value }); route(); } catch (x) { err.textContent = x.message; btn.disabled = false; }
+    try {
+      const r = await api('POST', m.path, v);
+      if (mode === 'forgot') showAuth('reset', { email: v.email }); else if (r.confirm) showAuth('confirm', { email: v.email, password: v.password }); else route();
+    } catch (x) { err.textContent = x.message; btn.disabled = false; }
   };
 }
 

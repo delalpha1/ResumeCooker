@@ -22,7 +22,7 @@ async function launch() {
   if (!exe) throw new Error('No Chrome, Edge or Chromium found. Set CHROME_PATH.');
   const dir = mkdtempSync(join(tmpdir(), 'resumecooker-'));
   const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-gpu'];
-  if (process.env.CHROME_NO_SANDBOX === '1') args.push('--no-sandbox'); // only for containers that need it
+  if (process.env.CHROME_NO_SANDBOX === '1') args.push('--no-sandbox', '--disable-dev-shm-usage'); // only for containers that need it
   const proc = spawn(exe, [...args, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const url = await new Promise((ok, bad) => {
     let buf = '';
