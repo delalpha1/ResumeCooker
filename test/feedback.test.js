@@ -96,4 +96,12 @@ test('the Word file is well formed and holds the text', { skip }, async () => {
   assert.deepEqual(r, ['AB24B001_My_resume.docx', [], true, 8]);
 });
 
+test('the name, institute line and logo can be resized, and go back to the default', { skip }, async () => {
+  const r = await run(`const at = () => [getComputedStyle($('.zoom .l1')).fontSize, getComputedStyle($('.zoom .l2')).fontSize, getComputedStyle($('.zoom .hd img')).width].map((x) => parseFloat(x) / 4), seen = [at()];
+    $('.zoom .l1').focus(); await wait(50);
+    for (const [k, v] of [['nameSize', 18], ['instSize', 10], ['logoSize', 44]]) { const i = $('#box [data-s=' + k + ']'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }
+    seen.push(at()); $('#back').click(); await wait(100); $('[data-a=open]').click(); await wait(200); seen.push(at()); $('.zoom .l2').focus(); await wait(50); press('Use default sizes'); seen.push(at()); return seen`);
+  assert.deepEqual(r, [[13, 12, 31], [18, 10, 44], [18, 10, 44], [13, 12, 31]]);
+});
+
 test('no errors, and nothing asked of the network', { skip }, () => { assert.deepEqual(b.errors, []); assert.deepEqual(b.requests, []); });

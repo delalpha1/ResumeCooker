@@ -1,4 +1,4 @@
-import { renderSheet, clean, plain, cleanStyle, educationBlocks, headerFrom, safeUrl, own, widths, escapeHtml as e, FONTS, THEMES, DEPARTMENTS, PAGE } from './shared/render.js';
+import { renderSheet, clean, plain, cleanStyle, DEFAULT_STYLE, educationBlocks, headerFrom, safeUrl, own, widths, escapeHtml as e, FONTS, THEMES, DEPARTMENTS, PAGE } from './shared/render.js';
 import * as store from './store.js';
 import { LOGO, LOGO_BYTES, toast, download, fileName, recentColours, addRecent } from './ui.js';
 import { copyText, locate, mergeNotes, readShared, reviewRequest } from './share.js';
@@ -232,6 +232,7 @@ export function openEditor(root, rec, lastDetails) {
   });
   sheet.addEventListener('pointerdown', (ev) => {
     const i = ev.target.closest('.block')?.dataset.b;
+    if (ev.target.closest('.hd img')) { ev.preventDefault(); putCaret('header.l1', 'end'); }
     if (i != null && !ev.target.closest('.ed')) { sel = +i; focus = null; place(); panels(); }
   });
   desk.addEventListener('pointerdown', (ev) => { if (ev.target === desk || ev.target === wrap) { sel = null; focus = null; getSelection().removeAllRanges(); place(); panels(); } });
@@ -421,10 +422,17 @@ export function openEditor(root, rec, lastDetails) {
 
   /* ---- side panels ---- */
   const btn = (label, fn, on) => { const b = document.createElement('button'); b.textContent = label; if (on != null) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } b.onmousedown = (ev) => ev.preventDefault(); b.onclick = fn; return b; };
+  const range = (k, name, lo, hi, step, unit = ' pt') => `<label class="fld"><span>${name}</span><output>${data.style[k]}${unit}</output><input type="range" data-s="${k}" data-unit="${unit}" min="${lo}" max="${hi}" step="${step}" value="${data.style[k]}"></label>`;
   function panels() {
     const box = $('#box'); box.innerHTML = '<h3>Selected box</h3><div class="opts"></div>';
     const o = box.lastChild, b = data.blocks[sel], p = at();
-    if (!b) { box.innerHTML = '<h3>Selected box</h3><p class="hint">Click a box on the page to see its options.</p>'; return; }
+    if (!b && focus?.startsWith('header')) {
+      const keys = ['nameSize', 'instSize', 'logoSize'], s = data.style;
+      box.innerHTML = `<h3>Top of the page</h3>${range('nameSize', 'Name line size', 9, 26, 0.5)}${range('instSize', 'Institute line size', 7, 20, 0.5)}${range('logoSize', 'Logo size', 20, 70, 1)}`;
+      if (keys.some((k) => s[k] !== DEFAULT_STYLE[k])) box.append(btn('Use default sizes', () => { change(() => keys.forEach((k) => { s[k] = DEFAULT_STYLE[k]; })); }));
+      return;
+    }
+    if (!b) { box.innerHTML = '<h3>Selected box</h3><p class="hint">Click a box to see its options, or click your name to change the sizes at the top.</p>'; return; }
     const add = (...x) => o.append(btn(...x)), mine = own(b), titled = b.type === 'group' || b.label != null || b.side != null;
     const slide = (k, name, lo, hi, v) => `<label class="fld"><span>${name}</span><output>${+v.toFixed(2)}</output><input type="range" data-k="${k}" min="${lo}" max="${hi}" step="0.05" value="${v}"></label>`;
     const more = document.createElement('div'); more.className = 'own'; more.innerHTML = slide('lh', 'Line spacing in this box', 0.7, 2, mine.lh ?? data.style.lh) + (titled ? slide('tlh', b.type === 'group' ? 'Line spacing of the organisation name' : 'Line spacing of the left title', 0.5, 2, mine.tlh ?? mine.lh ?? data.style.lh) : '');
@@ -477,10 +485,9 @@ export function openEditor(root, rec, lastDetails) {
     const i = ev.target, b = data.blocks[sel]; if (!i.dataset.k || !b) return;
     snap(`box.${sel}.${i.dataset.k}`); b[i.dataset.k] = +i.value; i.previousElementSibling.textContent = i.value; draw(null);
   });
-  $('#box').addEventListener('change', (ev) => { if (ev.target.dataset.k) panels(); });
+  $('#box').addEventListener('change', (ev) => { if (ev.target.dataset.k || ev.target.dataset.s) panels(); });
   function stylePanel() {
     const s = data.style, el = $('#style');
-    const range = (k, name, lo, hi, step, unit = ' pt') => `<label class="fld"><span>${name}</span><output>${s[k]}${unit}</output><input type="range" data-s="${k}" data-unit="${unit}" min="${lo}" max="${hi}" step="${step}" value="${s[k]}"></label>`;
     const same = (t) => t.bar.toUpperCase() === s.bar.toUpperCase() && t.tint.toUpperCase() === s.tint.toUpperCase(), rec = recentColours();
     const pick = (k, name) => `<label class="fld"><span>${name}<small class="hex">${s[k].toUpperCase()}</small></span><input type="color" data-s="${k}" value="${s[k]}"></label>${rec.length ? `<div class="sw rec" role="group" aria-label="Recently used, ${name}"><small>Recent</small>${rec.map((c) => chip(c, null, `data-k="${k}"`)).join('')}</div>` : ''}`;
     el.innerHTML = `<h3>Whole page</h3><p class="hint">Colours: <b>${THEMES.find(same)?.name ?? 'Your own'}</b></p><div class="sw">${THEMES.map((t, i) => `<button data-t="${i}" class="${same(t) ? 'on' : ''}" aria-pressed="${same(t)}" title="${t.name}" aria-label="${t.name} colours" style="background:linear-gradient(${t.bar} 55%, ${t.tint} 55%)"></button>`).join('')}</div>
@@ -493,13 +500,14 @@ export function openEditor(root, rec, lastDetails) {
       <label class="fld"><span>Notes line at the bottom</span><input type="checkbox" id="notes" ${data.notes != null ? 'checked' : ''}></label>`;
     el.querySelector('[data-s=bullet]').value = s.bullet; el.querySelector('[data-s=barAlign]').value = s.barAlign;
   }
-  $('#style').addEventListener('input', (ev) => {
+  const setStyle = (ev) => {
     const i = ev.target, k = i.dataset.s; if (!k) return;
     snap(`style.${k}`); data.style[k] = i.type === 'range' ? +i.value : i.type === 'checkbox' ? i.checked : i.value;
     if (i.type === 'range') i.previousElementSibling.textContent = i.value + i.dataset.unit;
     if (i.type === 'color') i.parentNode.querySelector('.hex').textContent = i.value.toUpperCase();
     draw(null);
-  });
+  };
+  $('#style').addEventListener('input', setStyle); $('#box').addEventListener('input', setStyle);
   $('#style').addEventListener('change', (ev) => { if (ev.target.id === 'notes') change(() => { data.notes = ev.target.checked ? '' : null; }); });
   $('#style').addEventListener('change', (ev) => { if (ev.target.type === 'color') { addRecent(ev.target.value); stylePanel(); } });
   $('#style').addEventListener('click', (ev) => {

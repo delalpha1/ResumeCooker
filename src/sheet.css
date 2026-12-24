@@ -11,9 +11,9 @@
 
 .sheet .hd { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--pt) * 8); padding: 0 calc(var(--pt) * 4) calc(var(--pt) * 4) calc(var(--pt) * 2); }
 .sheet .hdt { flex: 1; min-width: 0; }
-.sheet .hd img { width: calc(var(--pt) * 31); height: calc(var(--pt) * 31); flex: none; }
-.sheet .l1 { font-size: calc(var(--pt) * 13); font-weight: 700; color: var(--bar); }
-.sheet .l2 { font-size: calc(var(--pt) * 12); }
+.sheet .hd img { width: calc(var(--pt) * var(--logosize)); height: calc(var(--pt) * var(--logosize)); flex: none; }
+.sheet .l1 { font-size: calc(var(--pt) * var(--namesize)); font-weight: 700; color: var(--bar); }
+.sheet .l2 { font-size: calc(var(--pt) * var(--instsize)); }
 
 .sheet .frame { border: var(--b); }
 .sheet .block + .block, .sheet .row + .row { border-top: var(--b); }
