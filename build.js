@@ -18,7 +18,7 @@ const fonts = Object.keys(FONTS).flatMap((f) => ['400', '400-italic', '700', '70
 
 const { outputFiles: [js] } = await build({ entryPoints: [at('src/app.js')], bundle: true, write: false, format: 'iife', minify: true, charset: 'utf8', target: 'es2022', loader: { '.png': 'dataurl', '.svg': 'dataurl' } });
 const script = `\n${js.text}`;
-const csp = `default-src 'none'; script-src 'sha256-${createHash('sha256').update(script).digest('base64')}'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'`;
+const csp = `default-src 'none'; script-src 'sha256-${createHash('sha256').update(script).digest('base64')}'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src https://abacus.jasoncameron.dev; base-uri 'none'; form-action 'none'`;
 const fill = { CSP: `<meta http-equiv="Content-Security-Policy" content="${csp}">`, ICON: `<link rel="icon" href="data:image/svg+xml;base64,${readFileSync(at('src/icon.svg')).toString('base64')}">`, STYLE: `<style>\n${fonts}\n${read('src/sheet.css')}\n${read('src/app.css')}</style>`, SCRIPT: `<script>${script}</script>` };
 const html = read('src/index.html').replace(/\r\n/g, '\n').replace(/<!--(\w+)-->/g, (_, k) => fill[k])
   .replace('<head>', `<!-- Bundled fonts: ${Object.values(FONTS).map((f) => /'(.*?)'/.exec(f.css)[1]).join(', ')}, under the SIL Open Font License 1.1 (https://openfontlicense.org) -->\n<head>`);

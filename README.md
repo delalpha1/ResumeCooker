@@ -15,7 +15,7 @@ Making lives easier for IITM students by allowing partially automated resume for
 
 ## Where resumes are kept
 
-Only in the student's own browser, on that computer. Nothing is uploaded. A feedback link holds the resume inside the link itself, so anyone who has the link can read it. The page has no server, and the page is blocked from contacting any other site. Clearing the browser's site data deletes the resumes, so use **Export** to keep a backup or move to another computer, and **Import file** to bring it back.
+Only in the student's own browser, on that computer. Resumes are never uploaded. The live site counts each browser once with [Abacus](https://abacus.jasoncameron.dev), a free service that learns only that someone opened the site and their internet address. A feedback link holds the resume inside the link itself, so anyone who has the link can read it. The page has no server, and the page is blocked from contacting any site except the visitor counter. Clearing the browser's site data deletes the resumes, so use **Export** to keep a backup or move to another computer, and **Import file** to bring it back.
 
 **Download for offline use** saves the whole site as one HTML file that works without internet. Resumes made in the downloaded file and on the website are kept separately.
 
