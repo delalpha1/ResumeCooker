@@ -50,3 +50,8 @@ test('+ Role adds a role to a group, and turns a single role into a group', { sk
   assert.deepEqual(r.slice(0, 4), ['none', true, 2, 3]); assert.match(r[4], /kids\.2\.lines\.0\.h$/);
   assert.deepEqual(r.slice(5, 8), [2, 'Example Club', 'Head\n(Jan ’24)']);
 });
+test('choosing a PDF to import explains what can be opened', { skip }, async () => {
+  const r = await b.run(`${wait} $('#back')?.click(); await wait(200); const n = document.querySelectorAll('.card').length, d = new DataTransfer(); d.items.add(new File(['%PDF-1.7'], 'cv.pdf', { type: 'application/pdf' }));
+    $('#file').files = d.files; $('#file').dispatchEvent(new Event('change')); await wait(100); return [$('#toast').textContent, document.querySelectorAll('.card').length - n, $('#file').accept]`);
+  assert.match(r[0], /^PDF and Word files cannot be opened here yet\. Choose a file you saved with Export/); assert.deepEqual(r.slice(1), [0, '']);
+});

@@ -17,8 +17,8 @@ const ago = (t) => {
 function showDash() {
   const rs = store.list(), online = location.protocol.startsWith('http');
   app.innerHTML = `<div class="top">${BRAND}<span class="sp"></span>
-    ${online ? `<a class="btn" href="${e(location.pathname)}" download="ResumeCooker.html">Download for offline use</a>` : ''}<button id="import">Import file</button>${rs.length ? '<button id="all">Export all</button>' : ''}<input type="file" id="file" accept=".json,application/json" hidden></div>
-  <main class="dash"><h1>Your resumes</h1><p class="note">Your resumes are saved only in this browser, on this computer. They are never uploaded. Export a file to keep a backup or to carry on from another computer. On a shared computer, export and then delete your resumes when you finish.</p>
+    ${online ? `<a class="btn" href="${e(location.pathname)}" download="ResumeCooker.html">Download for offline use</a>` : ''}<button id="import" title="Opens a file saved with Export, or a review file someone sent you. The name ends in .json">Import file</button>${rs.length ? '<button id="all">Export all</button>' : ''}<input type="file" id="file" hidden></div>
+  <main class="dash"><h1>Your resumes</h1><p class="note">Your resumes are saved only in this browser, on this computer. They are never uploaded. Export a file to keep a backup or to carry on from another computer, then open it with Import file. On a shared computer, export and then delete your resumes when you finish.</p>
   <div class="grid"><button class="new" id="new"><span>+</span>Create resume</button>
   ${rs.map((r) => { const s = renderSheet(r.data, { logo: LOGO }); return `<article class="card" data-id="${e(r.id)}"><div class="thumb" inert><div class="sheet" style="${e(s.css)}">${s.html}</div></div>
     <div class="meta"><h2>${e(r.title)}</h2><span class="hint">Edited ${ago(r.updated)}</span><div class="acts"><button data-a="open" class="main" aria-label="Open ${e(r.title)}">Open</button><button data-a="copy">Duplicate</button><button data-a="file">Export</button><button data-a="del" class="danger">Delete</button></div></div></article>`; }).join('')}</div>
@@ -36,6 +36,10 @@ function showDash() {
   $('#import').onclick = () => $('#file').click();
   $('#file').onchange = async (ev) => {
     const f = ev.target.files[0]; if (!f) return;
+    if (!/\.json$/i.test(f.name) && !/json/.test(f.type)) {
+      ev.target.value = '';
+      return toast(`${/\.(pdf|docx?)$/i.test(f.name) ? 'PDF and Word files cannot be opened here yet.' : 'That file cannot be opened here.'} Choose a file you saved with Export. Its name ends in .json`, 8000);
+    }
     const text = await f.text();
     ev.target.value = '';
     let got; try { got = await readShared(text); } catch { /* fromFile explains */ }
