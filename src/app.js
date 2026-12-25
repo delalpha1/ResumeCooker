@@ -3,7 +3,7 @@ import { openEditor } from './editor.js';
 import { openReview } from './review.js';
 import { mergeNotes, readShared } from './share.js';
 import * as store from './store.js';
-import { counted, visitors } from './count.js';
+import { visitors } from './count.js';
 import { BRAND, LOGO, toast, download, fileName } from './ui.js';
 
 const app = document.getElementById('app');
@@ -18,12 +18,12 @@ function showDash() {
   const rs = store.list(), online = location.protocol.startsWith('http');
   app.innerHTML = `<div class="top">${BRAND}<span class="sp"></span>
     ${online ? `<a class="btn" href="${e(location.pathname)}" download="ResumeCooker.html">Download for offline use</a>` : ''}<button id="import">Import file</button>${rs.length ? '<button id="all">Export all</button>' : ''}<input type="file" id="file" accept=".json,application/json" hidden></div>
-  <main class="dash"><h1>Your resumes</h1><p class="note">Your resumes are saved only in this browser, on this computer. They are never uploaded. Export a file to keep a backup or to carry on from another computer. On a shared computer, export and then delete your resumes when you finish.</p>${counted() ? '<p class="note" id="count"><b></b> This site counts visitors with a free service, Abacus. It learns only that someone opened the site and their internet address, never anything from a resume.</p>' : ''}
+  <main class="dash"><h1>Your resumes</h1><p class="note">Your resumes are saved only in this browser, on this computer. They are never uploaded. Export a file to keep a backup or to carry on from another computer. On a shared computer, export and then delete your resumes when you finish.</p>
   <div class="grid"><button class="new" id="new"><span>+</span>Create resume</button>
   ${rs.map((r) => { const s = renderSheet(r.data, { logo: LOGO }); return `<article class="card" data-id="${e(r.id)}"><div class="thumb" inert><div class="sheet" style="${e(s.css)}">${s.html}</div></div>
     <div class="meta"><h2>${e(r.title)}</h2><span class="hint">Edited ${ago(r.updated)}</span><div class="acts"><button data-a="open" class="main" aria-label="Open ${e(r.title)}">Open</button><button data-a="copy">Duplicate</button><button data-a="file">Export</button><button data-a="del" class="danger">Delete</button></div></div></article>`; }).join('')}</div>
-  <footer class="foot">For feedback, contact A Sai Kiran at <a href="mailto:am25b132@smail.iitm.ac.in">am25b132@smail.iitm.ac.in</a></footer></main>`;
-  visitors().then((n) => { const c = document.querySelector('#count b'); if (n && c) c.textContent = `Used by ${n.toLocaleString('en-IN')} ${n === 1 ? 'person' : 'people'}.`; });
+  <footer class="foot">For feedback, contact A Sai Kiran at <a href="mailto:am25b132@smail.iitm.ac.in">am25b132@smail.iitm.ac.in</a><div id="count" title="Counted with Abacus, a free service. It sees only that someone opened the site and their internet address, never a resume." hidden></div></footer></main>`;
+  visitors().then((n) => { const c = document.querySelector('#count'); if (n && c) { c.textContent = `Total user count: ${n.toLocaleString('en-IN')}`; c.hidden = false; } });
   const size = () => app.querySelectorAll('.thumb').forEach((t) => { t.firstElementChild.style.transform = `scale(${t.clientWidth / (PAGE.w * 4)})`; });
   size(); addEventListener('resize', size); closeView = () => removeEventListener('resize', size);
   const go = (id) => { location.hash = `#/r/${id}`; };
