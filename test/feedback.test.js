@@ -100,8 +100,18 @@ test('the name, institute line and logo can be resized, and go back to the defau
   const r = await run(`const at = () => [getComputedStyle($('.zoom .l1')).fontSize, getComputedStyle($('.zoom .l2')).fontSize, getComputedStyle($('.zoom .hd img')).width].map((x) => parseFloat(x) / 4), seen = [at()];
     $('.zoom .l1').focus(); await wait(50);
     for (const [k, v] of [['nameSize', 18], ['instSize', 10], ['logoSize', 44]]) { const i = $('#box [data-s=' + k + ']'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }
-    seen.push(at()); $('#back').click(); await wait(100); $('[data-a=open]').click(); await wait(200); seen.push(at()); $('.zoom .l2').focus(); await wait(50); press('Use default sizes'); seen.push(at()); return seen`);
+    seen.push(at()); $('#back').click(); await wait(100); $('[data-a=open]').click(); await wait(200); seen.push(at()); $('.zoom .l2').focus(); await wait(50); press('Use default sizes and spacing'); seen.push(at()); return seen`);
   assert.deepEqual(r, [[13, 12, 31], [18, 10, 44], [18, 10, 44], [13, 12, 31]]);
+});
+
+test('the space above and below the name can be changed, and counts towards the page', { skip }, async () => {
+  const r = await run(`const k = () => 595.28 / $('.zoom').getBoundingClientRect().width, y = (s, e) => $(s).getBoundingClientRect()[e];
+    const at = () => [(y('.zoom .hd', 'top') - y('.zoom', 'top')) * k(), (y('.zoom .frame', 'top') - Math.max(y('.zoom .hd img', 'bottom'), y('.zoom .hdt', 'bottom'))) * k()].map((x) => Math.round(x * 2) / 2), seen = [at()];
+    const set = (q, v) => { const i = $(q); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); };
+    set('#style [data-s=margin]', 16); seen.push(at()); $('.zoom .l1').focus(); await wait(50);
+    set('#box [data-s=topGap]', 3); set('#box [data-s=headGap]', 10); seen.push(at()); set('#style [data-s=margin]', 12); seen.push(at());
+    set('#box [data-s=topGap]', 0); seen.push(at()); press('Use default sizes and spacing'); seen.push(at()); return seen`);
+  assert.deepEqual(r, [[12, 4], [16, 4], [3, 10], [3, 10], [0, 10], [12, 4]]);
 });
 
 test('no errors, and nothing asked of the network', { skip }, () => { assert.deepEqual(b.errors, []); assert.deepEqual(b.requests, []); });

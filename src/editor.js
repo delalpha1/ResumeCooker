@@ -128,8 +128,8 @@ export function openEditor(root, rec, lastDetails) {
     place(); measure(); comments(); showFormat();
   }
   function used() { // points used, from the same layout that prints
-    const pad = data.style.margin * 4;
-    return (sheet.querySelector('.content').offsetHeight + pad + Math.min(pad, 24)) / 4;
+    const { margin, topGap } = data.style;
+    return sheet.querySelector('.content').offsetHeight / 4 + (topGap ?? margin) + Math.min(margin, 6);
   }
   function measure() {
     full = used() / PAGE.h;
@@ -422,17 +422,17 @@ export function openEditor(root, rec, lastDetails) {
 
   /* ---- side panels ---- */
   const btn = (label, fn, on) => { const b = document.createElement('button'); b.textContent = label; if (on != null) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } b.onmousedown = (ev) => ev.preventDefault(); b.onclick = fn; return b; };
-  const range = (k, name, lo, hi, step, unit = ' pt') => `<label class="fld"><span>${name}</span><output>${data.style[k]}${unit}</output><input type="range" data-s="${k}" data-unit="${unit}" min="${lo}" max="${hi}" step="${step}" value="${data.style[k]}"></label>`;
+  const range = (k, name, lo, hi, step, unit = ' pt', v = data.style[k]) => `<label class="fld"><span>${name}</span><output>${v}${unit}</output><input type="range" data-s="${k}" data-unit="${unit}" min="${lo}" max="${hi}" step="${step}" value="${v}"></label>`;
   function panels() {
     const box = $('#box'); box.innerHTML = '<h3>Selected box</h3><div class="opts"></div>';
     const o = box.lastChild, b = data.blocks[sel], p = at();
     if (!b && focus?.startsWith('header')) {
-      const keys = ['nameSize', 'instSize', 'logoSize'], s = data.style;
-      box.innerHTML = `<h3>Top of the page</h3>${range('nameSize', 'Name line size', 9, 26, 0.5)}${range('instSize', 'Institute line size', 7, 20, 0.5)}${range('logoSize', 'Logo size', 20, 70, 1)}`;
-      if (keys.some((k) => s[k] !== DEFAULT_STYLE[k])) box.append(btn('Use default sizes', () => { change(() => keys.forEach((k) => { s[k] = DEFAULT_STYLE[k]; })); }));
+      const keys = ['nameSize', 'instSize', 'logoSize', 'topGap', 'headGap'], s = data.style;
+      box.innerHTML = `<h3>Top of the page</h3>${range('nameSize', 'Name line size', 9, 26, 0.5)}${range('instSize', 'Institute line size', 7, 20, 0.5)}${range('logoSize', 'Logo size', 20, 70, 1)}${range('topGap', 'Space above the name and logo', 0, 60, 1, ' pt', s.topGap ?? s.margin)}${range('headGap', 'Space below the name and logo', 0, 30, 1)}`;
+      if (keys.some((k) => s[k] !== DEFAULT_STYLE[k])) box.append(btn('Use default sizes and spacing', () => { change(() => keys.forEach((k) => { s[k] = DEFAULT_STYLE[k]; })); }));
       return;
     }
-    if (!b) { box.innerHTML = '<h3>Selected box</h3><p class="hint">Click a box to see its options, or click your name to change the sizes at the top.</p>'; return; }
+    if (!b) { box.innerHTML = '<h3>Selected box</h3><p class="hint">Click a box to see its options, or click your name to change the sizes and spacing at the top.</p>'; return; }
     const add = (...x) => o.append(btn(...x)), mine = own(b), titled = b.type === 'group' || b.label != null || b.side != null;
     const slide = (k, name, lo, hi, v) => `<label class="fld"><span>${name}</span><output>${+v.toFixed(2)}</output><input type="range" data-k="${k}" min="${lo}" max="${hi}" step="0.05" value="${v}"></label>`;
     const more = document.createElement('div'); more.className = 'own'; more.innerHTML = slide('lh', 'Line spacing in this box', 0.7, 2, mine.lh ?? data.style.lh) + (titled ? slide('tlh', b.type === 'group' ? 'Line spacing of the organisation name' : 'Line spacing of the left title', 0.5, 2, mine.tlh ?? mine.lh ?? data.style.lh) : '');

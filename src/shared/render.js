@@ -35,6 +35,7 @@ export const DEFAULT_STYLE = {
   line: 0.5, lh: 1.2, pad: 1, labelW: 17, margin: 12,
   barSize: 11, barAlign: 'center', bullet: 'disc', lines: true,
   nameSize: 13, instSize: 12, logoSize: 31,
+  topGap: null, headGap: 4, // topGap: null means the same as the page margin
 };
 
 export const PAGE = { w: 595.28, h: 841.89 }; // A4 in points
@@ -136,6 +137,7 @@ export function cleanStyle(s = {}) {
     barSize: num(s.barSize, 7, 16, d.barSize), barAlign: s.barAlign === 'left' ? 'left' : 'center',
     bullet: ['disc', 'small', 'ring'].includes(s.bullet) ? s.bullet : d.bullet, lines: s.lines !== false,
     nameSize: num(s.nameSize, 9, 26, d.nameSize), instSize: num(s.instSize, 7, 20, d.instSize), logoSize: num(s.logoSize, 20, 70, d.logoSize),
+    topGap: num(s.topGap, 0, 60, d.topGap), headGap: num(s.headGap, 0, 30, d.headGap),
   };
 }
 
@@ -206,7 +208,7 @@ export function renderSheet(data, { edit = false, logo = '/iitm-logo.png' } = {}
   }
   const css = [
     `--font:${FONTS[st.font].css}`, `--size:${st.size}`, `--bar:${st.bar}`, `--barink:${inkOn(st.bar)}`, `--tint:${st.tint}`,
-    `--line:${st.lines ? st.line : 0}`, `--lh:${st.lh}`, `--pad:${st.pad}`, `--margin:${st.margin}`, `--barsize:${st.barSize}`, `--baralign:${st.barAlign}`, `--namesize:${st.nameSize}`, `--instsize:${st.instSize}`, `--logosize:${st.logoSize}`,
+    `--line:${st.lines ? st.line : 0}`, `--lh:${st.lh}`, `--pad:${st.pad}`, `--margin:${st.margin}`, `--barsize:${st.barSize}`, `--baralign:${st.barAlign}`, `--namesize:${st.nameSize}`, `--instsize:${st.instSize}`, `--logosize:${st.logoSize}`, `--topgap:${st.topGap ?? st.margin}`, `--headgap:${st.headGap}`,
   ].join(';');
   return { html: `<div class="content bl-${st.bullet}">${html}</div>`, css };
 }

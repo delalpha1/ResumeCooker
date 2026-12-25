@@ -1,7 +1,7 @@
 /* The resume page. 1pt is drawn as 4px so hairlines can be thinner than a screen
    pixel; the editor and the PDF export both scale the finished page down. */
 .sheet { --pt: 4px; --b: calc(var(--pt) * var(--line)) solid #000; position: relative; box-sizing: border-box; width: calc(var(--pt) * 595.28); height: calc(var(--pt) * 841.89);
-  padding: calc(var(--pt) * var(--margin)); background: #fff; color: #000; font-family: var(--font); font-size: calc(var(--pt) * var(--size)); line-height: var(--lh);
+  padding: calc(var(--pt) * var(--topgap)) calc(var(--pt) * var(--margin)) calc(var(--pt) * var(--margin)); background: #fff; color: #000; font-family: var(--font); font-size: calc(var(--pt) * var(--size)); line-height: var(--lh);
   text-rendering: geometricPrecision; font-kerning: normal; color-scheme: light; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .sheet * { box-sizing: border-box; }
 .sheet .ed { min-width: 0; min-height: calc(1em * var(--lh)); white-space: pre-wrap; overflow-wrap: break-word; outline: none; }
@@ -9,7 +9,7 @@
 .sheet sup, .sheet sub { font-size: .65em; line-height: 0; } .sheet sup { vertical-align: super; } .sheet sub { vertical-align: sub; }
 .sheet a { color: #0563C1; text-decoration: underline; }
 
-.sheet .hd { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--pt) * 8); padding: 0 calc(var(--pt) * 4) calc(var(--pt) * 4) calc(var(--pt) * 2); }
+.sheet .hd { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--pt) * 8); padding: 0 calc(var(--pt) * 4) calc(var(--pt) * var(--headgap)) calc(var(--pt) * 2); }
 .sheet .hdt { flex: 1; min-width: 0; }
 .sheet .hd img { width: calc(var(--pt) * var(--logosize)); height: calc(var(--pt) * var(--logosize)); flex: none; }
 .sheet .l1 { font-size: calc(var(--pt) * var(--namesize)); font-weight: 700; color: var(--bar); }
